@@ -66,7 +66,7 @@ Le carnet partagé stocke les recettes communes dans **Firestore**, une base de 
 2. Dans le menu de gauche : **Créer → Firestore Database → Créer une base de données**. Emplacement : `europe-west9 (Paris)`. Choisis **Démarrer en mode production**.
 3. Onglet **Règles** : remplace tout le texte par le contenu de [`firebase/firestore.rules`](firebase/firestore.rules), puis **Publier**.
 4. ⚙️ **Paramètres du projet** → **Vos applications** → icône **Web `</>`** → surnom `Mes recettes` (pas besoin de Firebase Hosting) → **Enregistrer l'application**.
-5. Dans le bloc `firebaseConfig` affiché, copie `projectId` et `apiKey` dans [`js/config.js`](js/config.js).
+5. Copie le `projectId` (visible dans l'adresse de la console : `/project/<projectId>/`) dans [`js/config.js`](js/config.js). L'`apiKey` est facultative.
 
 Ces deux valeurs ne sont pas secrètes : la sécurité vient des règles, qui n'autorisent l'accès à un carnet qu'avec son code de 12 caractères, et qui empêchent de lister les carnets existants.
 

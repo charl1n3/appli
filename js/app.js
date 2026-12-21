@@ -12,7 +12,7 @@ import * as settings from './views/settings.js';
 import * as carnetView from './views/carnet.js';
 import { sync, scheduleSync } from './carnet.js';
 
-window.APP_VERSION = '1.3.0';
+window.APP_VERSION = '1.3.1';
 
 const ROUTES = [
   [/^\/?$/, recipes, 'recettes'],
