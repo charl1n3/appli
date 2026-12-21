@@ -5,7 +5,7 @@ import { normalizeName, familyOf, toBase } from './ingredients.js';
 const TABLE = [
   // Légumes & herbes
   ['carotte', 41, 80], ['oignon', 40, 100], ['echalote', 72, 30], ['ail', 149, 5], ['tomate', 18, 120],
-  ['tomate cerise', 18, 15], ['tomates concassee', 25], ['tomate concassee', 25], ['concentre de tomate', 82],
+  ['tomate cerise', 18, 15], ['tomates concassee', 25], ['tomate concassee', 25], ['concentre de tomate', 82], ['coulis de tomate', 35],
   ['concombre', 15, 300], ['poivron', 26, 150], ['courgette', 17, 200], ['aubergine', 25, 250], ['brocoli', 34, 400],
   ['chou fleur', 25, 600], ['chou', 25, 800], ['epinard', 23], ['salade', 15, 300], ['laitue', 15, 300], ['roquette', 25],
   ['poireau', 31, 150], ['celeri', 16, 40], ['champignon', 22, 20], ['pomme de terre', 77, 150], ['patate douce', 86, 200],
@@ -15,7 +15,7 @@ const TABLE = [
   ['radis', 16, 10], ['fenouil', 31, 250], ['navet', 28, 100], ['olive', 145, 4],
   // Fruits
   ['pomme', 52, 150], ['poire', 57, 170], ['banane', 89, 120], ['orange', 47, 150], ['citron', 29, 100],
-  ['citron vert', 30, 60], ['kiwi', 61, 75], ['fraise', 32, 15], ['framboise', 52, 4], ['myrtille', 57, 1],
+  ['citron vert', 30, 60], ['citron confit', 30, 80], ['pois gourmand', 42], ['kiwi', 61, 75], ['fraise', 32, 15], ['framboise', 52, 4], ['myrtille', 57, 1],
   ['fruits rouge', 45], ['fruit rouge', 45], ['mangue', 60, 300], ['datte', 282, 10], ['ananas', 50, 900],
   ['raisin', 69], ['abricot', 48, 40], ['peche', 39, 150], ['cerise', 63, 8], ['melon', 34, 800], ['raisin sec', 299],
   // Viandes, poissons, œufs, tofu
@@ -25,28 +25,28 @@ const TABLE = [
   ['chorizo', 450], ['saumon', 200, 130], ['cabillaud', 82, 140], ['colin', 80, 140], ['thon', 130], ['crevette', 85, 10],
   ['moule', 86], ['sardine', 200, 25], ['maquereau', 200], ['truite', 140, 130], ['oeuf', 145, 55], ['tofu', 120],
   // Crèmerie
-  ['lait', 47], ['lait entier', 65], ['beurre', 745, 5], ['creme fraiche', 300], ['creme liquide', 290], ['creme', 290],
+  ['lait', 47], ['lait entier', 65], ['lait d amande', 20], ['lait d avoine', 45], ['lait de soja', 40], ['beurre', 745, 5], ['creme fraiche', 300], ['creme liquide', 290], ['creme', 290],
   ['fromage', 350], ['emmental', 380], ['gruyere', 400], ['comte', 410], ['parmesan', 390], ['feta', 265],
   ['mozzarella', 250, 125], ['chevre', 290], ['mascarpone', 430], ['ricotta', 150], ['yaourt', 60, 125],
-  ['yaourt grec', 120, 150], ['fromage blanc', 75], ['skyr', 60, 150],
+  ['yaourt grec', 120, 150], ['fromage blanc', 75], ['fromage frais', 250], ['skyr', 60, 150],
   // Féculents (secs)
   ['riz', 350], ['pate', 355], ['spaghetti', 355], ['tagliatelle', 355], ['penne', 355], ['quinoa', 368],
   ['lentille', 330], ['lentille corail', 340], ['pois chiche', 140], ['pois chiche sec', 360], ['haricot rouge', 120],
   ['haricot blanc', 120], ['semoule', 360], ['boulgour', 350], ['couscous', 360], ['farine', 360],
-  ['farine de sarrasin', 340], ['flocon d avoine', 370], ['avoine', 370], ['pain', 260, 30], ['pain de mie', 260, 25],
+  ['farine de sarrasin', 340], ['flocon d avoine', 370], ['avoine', 370], ['pain', 260, 30], ['pain de mie', 260, 25], ['brioche', 400, 35], ['lasagne', 355],
   ['baguette', 270, 250], ['pate brisee', 410, 230], ['pate feuilletee', 400, 230], ['pate sablee', 450, 230],
   ['tortilla', 300, 60], ['biscuit a la cuillere', 390, 6], ['biscuit', 450, 8], ['granola', 450], ['maizena', 380],
   // Épicerie
   ['huile', 900], ['huile de coco', 860], ['lait de coco', 190], ['creme de coco', 330], ['sucre', 400],
   ['sucre roux', 390], ['miel', 304], ['sirop d erable', 260], ['sirop', 280], ['confiture', 250], ['chocolat', 540],
   ['chocolat noir', 550], ['pepite de chocolat', 500], ['cacao', 380], ['amande', 580], ['poudre d amande', 600],
-  ['noix', 650, 5], ['noisette', 630], ['cajou', 580], ['pistache', 570], ['cacahuete', 570], ['graine de sesame', 570],
+  ['noix', 650, 5], ['noix de coco', 660], ['pecan', 690], ['noix de pecan', 690], ['graine de courge', 560], ['noisette', 630], ['cajou', 580], ['pistache', 570], ['cacahuete', 570], ['graine de sesame', 570],
   ['sesame', 570], ['graine de chia', 490], ['chia', 490], ['graine', 550], ['tahini', 600], ['beurre de cacahuete', 600],
   ['mayonnaise', 680], ['moutarde', 150], ['ketchup', 110], ['vinaigre', 20], ['sauce soja', 60], ['tamari', 60],
   ['bouillon', 5], ['vin', 82], ['vin blanc', 82], ['vin rouge', 85], ['biere', 43], ['jus', 45],
   ['levure', 100], ['agar', 0], ['gelatine', 0], ['extrait de vanille', 288], ['vanille', 0],
   // Épices et produits sans calories notables
-  ['curcuma', 350], ['cumin', 375], ['curry', 325], ['paprika', 280], ['cannelle', 250], ['muscade', 525],
+  ['curcuma', 350], ['cumin', 375], ['curry', 325], ['pate de curry', 120], ['paprika', 280], ['cannelle', 250], ['muscade', 525],
   ['origan', 265], ['garam masala', 380], ['piment', 300], ['epice', 300], ['herbe', 100],
   ['sel', 0], ['poivre', 0], ['eau', 0], ['cafe', 2], ['the', 1], ['glacon', 0],
 ];

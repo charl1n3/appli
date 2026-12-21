@@ -120,7 +120,8 @@ function guessCategory(text) {
   const t = String(text || '').toLowerCase();
   if (/entr[ée]e|ap[ée]ritif|soupe|velout|salade/.test(t)) return 'entree';
   if (/dessert|g[aâ]teau|tarte sucr|cr[èe]me|mousse|glace|sorbet/.test(t)) return 'dessert';
-  if (/go[uû]ter|petit[- ]d[ée]j|boisson|smoothie|biscuit|cookie|muffin|cr[êe]pe|pancake|brunch/.test(t)) return 'gouter';
+  if (/petit[- ]d[ée]j|brunch|porridge|granola|muesli|overnight|pain perdu|smoothie bowl/.test(t)) return 'petitdej';
+  if (/go[uû]ter|boisson|smoothie|biscuit|cookie|muffin|cr[êe]pe|pancake|gaufre|madeleine/.test(t)) return 'gouter';
   if (/plat|principal|accompagnement|d[îi]ner|d[ée]jeuner/.test(t)) return 'plat';
   return '';
 }

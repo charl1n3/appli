@@ -10,7 +10,7 @@ import * as menus from './views/menus.js';
 import * as shopping from './views/shopping.js';
 import * as settings from './views/settings.js';
 
-window.APP_VERSION = '1.1.0';
+window.APP_VERSION = '1.2.0';
 
 const ROUTES = [
   [/^\/?$/, recipes, 'recettes'],

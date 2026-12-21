@@ -41,7 +41,7 @@ export const DEFAULT_SETTINGS = {
 const DEFAULT_MENU = () => ({
   startDate: mondayOf(new Date()).toISOString().slice(0, 10),
   persons: null,
-  meals: { midi: true, soir: true },
+  meals: { matin: false, midi: true, gouter: false, soir: true },
   courses: { entree: false, plat: true, dessert: false },
   diets: null,
   onlyMine: false,

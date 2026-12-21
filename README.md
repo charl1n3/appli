@@ -7,8 +7,8 @@ Une appli de recettes à installer sur son téléphone, **sans serveur** : c'est
 | Onglet | Fonctions |
 |---|---|
 | 📖 **Recettes** | Mes recettes : création, modification, photo, favoris, recherche par nom ou ingrédient, filtres par catégorie et par régime |
-| 💡 **Idées** | Suggestions par **entrée / plat / dessert / goûter** (38 recettes fournies + les miennes), filtres de régimes, bouton « Au hasard » |
-| 📅 **Menus** | Menus de la semaine générés automatiquement (midi et/ou soir, avec entrée et dessert si on veut), en respectant les régimes choisis. 🔒 pour garder un repas, 🔄 pour changer, choix manuel possible. Total des kcal par jour. « Tout ajouter aux courses » |
+| 💡 **Idées** | Suggestions par **petit-déj / entrée / plat / dessert / goûter** (69 recettes fournies + les miennes), filtres de régimes, bouton « Au hasard » |
+| 📅 **Menus** | Menus de la semaine générés automatiquement (petit-déj, midi, goûter et/ou soir, avec entrée et dessert si on veut), en respectant les régimes choisis. 🔒 pour garder un repas, 🔄 pour changer, choix manuel possible. Total des kcal par jour. « Tout ajouter aux courses » |
 | 🛒 **Courses** | Liste regroupée par rayon, quantités additionnées automatiquement (2 recettes avec des œufs = une seule ligne), cases à cocher, partage de la liste (SMS, WhatsApp…) |
 
 Dans chaque recette :

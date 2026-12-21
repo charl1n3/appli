@@ -17,7 +17,7 @@
   --tabbar-h: 64px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
-  --c-entree: #DDEFD9; --c-plat: #FBE1E6; --c-dessert: #F8DDE7; --c-gouter: #FBEACB;
+  --c-petitdej: #ECE5FB; --c-entree: #DDEFD9; --c-plat: #FBE1E6; --c-dessert: #F8DDE7; --c-gouter: #FBEACB;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -26,7 +26,7 @@
     --line: #3C2F35; --primary: #EC5F93; --primary-dark: #F48AB1; --primary-soft: #4A2132;
     --green: #6CC08A; --green-soft: #1F3527; --danger: #FF7A6E;
     --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
-    --c-entree: #2A3A28; --c-plat: #42232E; --c-dessert: #3E2630; --c-gouter: #3D3220;
+    --c-petitdej: #2E2840; --c-entree: #2A3A28; --c-plat: #42232E; --c-dessert: #3E2630; --c-gouter: #3D3220;
   }
 }
 
@@ -131,6 +131,8 @@ img { max-width: 100%; }
 .segmented button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 .segmented.big button { display: flex; flex-direction: column; align-items: center; font-size: 1.5rem; padding: 8px 4px; }
 .segmented.big small { font-size: .75rem; margin-top: 2px; }
+#cat.segmented { flex-wrap: wrap; }
+#cat.segmented button { flex: 1 1 30%; }
 .segmented.small { margin: 0; }
 .segmented.small button { padding: 6px 10px; font-size: .8rem; flex: none; }
 
@@ -162,7 +164,7 @@ input[type="search"] { border-radius: 999px; padding-left: 16px; }
 .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
 .thumb.big { width: 100%; height: 210px; border-radius: 20px; font-size: 5rem; }
 .thumb.xs { width: 42px; height: 42px; border-radius: 10px; font-size: 1.3rem; }
-.cat-entree { background: var(--c-entree); } .cat-plat { background: var(--c-plat); }
+.cat-petitdej { background: var(--c-petitdej); } .cat-entree { background: var(--c-entree); } .cat-plat { background: var(--c-plat); }
 .cat-dessert { background: var(--c-dessert); } .cat-gouter { background: var(--c-gouter); }
 
 .tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }

@@ -80,7 +80,7 @@ export const looksLikeIngredient = (line) => {
 
 // ---------- Pluriels simples ----------
 const INVARIABLE = new Set(['pois', 'riz', 'noix', 'jus', 'maïs', 'ananas', 'radis', 'cassis', 'anis', 'bois', 'gras',
-  'frais', 'épais', 'gros', 'dos', 'brebis', 'lait', 'sel', 'persil', 'thym', 'mais', 'epais', 'pres', 'tamis']);
+  'frais', 'épais', 'gros', 'dos', 'brebis', 'lait', 'sel', 'persil', 'thym', 'mais', 'epais', 'pres', 'tamis', 'coulis']);
 const STOP = new Set(['de', 'd', 'du', 'des', 'à', 'au', 'aux', 'en', 'pour', 'sans', 'avec', 'et', 'ou', '(']);
 
 function pluralWord(w) {
@@ -215,24 +215,30 @@ const RAYONS = [
   ['Crèmerie & œufs', 'oeuf lait beurre creme fromage yaourt yogourt feta mozzarella parmesan emmental comte chevre mascarpone ricotta gruyere skyr fromage blanc'],
   ['Épices & condiments', 'sel poivre curcuma cumin curry paprika cannelle muscade piment origan garam masala epice vinaigre moutarde mayonnaise ketchup sauce soja tamari herbes de provence laurier vanille extrait bouillon'],
   ['Épicerie sucrée', 'sucre chocolat cacao miel sirop confiture levure farine poudre d amande biscuit pepite agar vanille flocon avoine granola compote'],
-  ['Épicerie salée', 'riz pate spaghetti lentille pois chiche haricot rouge quinoa semoule boulgour couscous huile tomates concassees concentre conserve noix amande noisette cajou graine sesame chia tofu lait de coco tahini olive mais pain de mie chapelure'],
+  ['Épicerie salée', 'riz pate spaghetti lentille pois chiche haricot rouge quinoa semoule boulgour couscous huile tomates concassees concentre conserve noix amande noisette cajou graine sesame chia tofu lait de coco tahini olive mais chapelure lasagne coulis'],
   ['Boulangerie', 'pain baguette brioche pate brisee pate feuilletee pate sablee tortilla wrap'],
   ['Surgelés', 'surgele glace congele'],
   ['Boissons', 'eau jus vin biere cafe the'],
 ];
-const RAYON_INDEX = RAYONS.flatMap(([rayon, words]) => words.split(' ').map((w) => [w, rayon]));
+const RAYON_INDEX = RAYONS.flatMap(([rayon, words]) => words.split(' ')
+  .filter((w) => w.length > 2 && !['des', 'les', 'aux'].includes(w))
+  .map((w) => [w, rayon]));
 
 export const RAYON_ORDER = [...RAYONS.map((r) => r[0]), 'Autre'];
 
 // Expressions à plusieurs mots testées en premier (ex. "lait de coco" ≠ "lait").
 const PHRASES = [
+  ['surgele', 'Surgelés'],
   ['lait de coco', 'Épicerie salée'], ['lait d amande', 'Épicerie salée'], ['pomme de terre', 'Fruits & légumes'],
   ['pate brisee', 'Boulangerie'], ['pate feuilletee', 'Boulangerie'], ['pate sablee', 'Boulangerie'],
   ['tomates concassees', 'Épicerie salée'], ['tomate concassee', 'Épicerie salée'], ['concentre de tomate', 'Épicerie salée'],
   ['huile', 'Épicerie salée'], ['poudre d amande', 'Épicerie sucrée'], ['pois chiche', 'Épicerie salée'],
   ['haricot rouge', 'Épicerie salée'], ['fromage blanc', 'Crèmerie & œufs'], ['biscuit a la cuillere', 'Épicerie sucrée'],
   ['flocon d avoine', 'Épicerie sucrée'], ['citron vert', 'Fruits & légumes'], ['bouillon', 'Épices & condiments'],
-  ['banane congelee', 'Surgelés'], ['cafe', 'Boissons'], ['eau', 'Boissons'], ['graine', 'Épicerie salée'],
+  ['banane congelee', 'Surgelés'], ['beurre de cacahuete', 'Épicerie salée'], ['lait d avoine', 'Épicerie salée'],
+  ['raisin sec', 'Épicerie sucrée'], ['pate de curry', 'Épices & condiments'], ['pois gourmand', 'Fruits & légumes'],
+  ['noix de coco', 'Épicerie sucrée'], ['fruit rouge', 'Fruits & légumes'], ['coulis', 'Épicerie salée'],
+  ['gingembre en poudre', 'Épices & condiments'], ['sucre de coco', 'Épicerie sucrée'], ['cafe', 'Boissons'], ['eau', 'Boissons'], ['graine', 'Épicerie salée'],
 ];
 
 export function guessRayon(name) {
@@ -249,7 +255,7 @@ export function guessRayon(name) {
 // ---------- Détection automatique de régimes (exclusions) ----------
 const CONTAINS = {
   gluten: 'farine ble pate pates spaghetti tagliatelle penne lasagne pain baguette brioche semoule boulgour couscous orge seigle epeautre chapelure biscuit gateau biere panko tortilla wrap granola',
-  glutenOk: 'farine de sarrasin|farine de riz|farine de mais|farine de pois chiche|maizena|fecule|sans gluten|tamari',
+  glutenOk: 'pate de curry|farine de sarrasin|farine de riz|farine de mais|farine de pois chiche|maizena|fecule|sans gluten|tamari',
   lactose: 'lait beurre creme fromage yaourt yogourt feta mozzarella parmesan emmental comte chevre mascarpone ricotta gruyere skyr fromage blanc',
   lactoseOk: 'lait de coco|lait d amande|lait d avoine|lait de soja|lait de riz|beurre de cacahuete|creme de coco|sans lactose',
   meat: 'poulet boeuf veau porc agneau dinde canard jambon lardon bacon saucisse steak hache viande chorizo rumsteck escalope cuisse gelatine',

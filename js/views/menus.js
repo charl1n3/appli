@@ -7,8 +7,15 @@ import { addRecipeToShopping } from '../shopping.js';
 import { esc, $, toast, dietChips, stepper, bindStepper, modal, confirmModal, thumb, fmtTime } from '../ui.js';
 
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-const MEALS = [{ id: 'midi', label: '☀️ Midi' }, { id: 'soir', label: '🌙 Soir' }];
+// Le petit-déj et le goûter ont un seul « plat » ; midi et soir suivent la composition choisie.
+const MEALS = [
+  { id: 'matin', label: '🥐 Petit-déj', only: 'petitdej' },
+  { id: 'midi', label: '☀️ Midi' },
+  { id: 'gouter', label: '🍪 Goûter', only: 'gouter' },
+  { id: 'soir', label: '🌙 Soir' },
+];
 const COURSE_ORDER = ['entree', 'plat', 'dessert'];
+const coursesOf = (meal) => (meal.only ? [meal.only] : COURSE_ORDER.filter((c) => state.menu.courses[c]));
 
 const m = () => state.menu;
 const persons = () => m().persons || state.settings.persons || 4;
@@ -25,7 +32,7 @@ function activeSlots() {
   const list = [];
   for (let d = 0; d < 7; d++) for (const meal of MEALS) {
     if (!m().meals[meal.id]) continue;
-    for (const c of COURSE_ORDER) if (m().courses[c]) list.push({ d, meal: meal.id, course: c, key: slotKey(d, meal.id, c) });
+    for (const c of coursesOf(meal)) list.push({ d, meal: meal.id, course: c, key: slotKey(d, meal.id, c) });
   }
   return list;
 }
@@ -57,7 +64,7 @@ function generate({ onlyEmpty = false } = {}) {
 
 function openPicker(key, course, onPick) {
   const all = candidates(course);
-  const md = modal(`<h3>Choisir ${course === 'entree' ? 'une entrée' : course === 'dessert' ? 'un dessert' : 'un plat'}</h3>
+  const md = modal(`<h3>Choisir : ${esc(categoryById(course).label.toLowerCase())}</h3>
     <input type="search" id="pick-q" placeholder="Rechercher…" autocomplete="off">
     <div class="pick-list" id="pick-list"></div>
     <div class="row end"><button class="btn ghost" data-close>Fermer</button></div>`);
@@ -91,7 +98,7 @@ export function render(el) {
     if (!r) return `<div class="slot empty" data-key="${key}" data-course="${course}"><span class="slot-label">${label}</span><button class="btn small ghost" data-act="pick">＋ Choisir</button></div>`;
     const k = kcalInfo(r);
     return `<div class="slot ${s.locked ? 'locked' : ''}" data-key="${key}" data-course="${course}">
-      <a class="slot-main" href="#/recette/${encodeURIComponent(r.id)}">${thumb(r, 'xs')}<span><small class="slot-label">${label}</small>${esc(r.title)}${k ? `<small>${k.estimated ? '≈' : ''}${k.perPortion} kcal</small>` : ''}</span></a>
+      <a class="slot-main" href="#/recette/${encodeURIComponent(r.id)}">${thumb(r, 'xs')}<span>${['petitdej', 'gouter'].includes(course) ? '' : `<small class="slot-label">${label}</small>`}${esc(r.title)}${k ? `<small>${k.estimated ? '≈' : ''}${k.perPortion} kcal</small>` : ''}</span></a>
       <div class="slot-actions">
         <button class="icon-btn" data-act="lock" aria-label="${s.locked ? 'Déverrouiller' : 'Garder'}">${s.locked ? '🔒' : '🔓'}</button>
         <button class="icon-btn" data-act="reroll" aria-label="Autre idée">🔄</button>
@@ -102,8 +109,8 @@ export function render(el) {
 
   const dayKcal = (d) => {
     let sum = 0;
-    for (const meal of MEALS) for (const c of COURSE_ORDER) {
-      if (!m().meals[meal.id] || !m().courses[c]) continue;
+    for (const meal of MEALS) for (const c of coursesOf(meal)) {
+      if (!m().meals[meal.id]) continue;
       const s = m().slots[slotKey(d, meal.id, c)];
       const r = s && getRecipe(s.recipeId);
       const k = r && kcalInfo(r);
@@ -113,13 +120,13 @@ export function render(el) {
   };
 
   const drawWeek = () => {
-    const hasMeals = MEALS.some((x) => m().meals[x.id]) && COURSE_ORDER.some((c) => m().courses[c]);
+    const hasMeals = activeSlots().length > 0;
     $('#week', el).innerHTML = !hasMeals ? '<p class="muted">Choisis au moins un repas et un plat dans les options.</p>' : DAYS.map((name, d) => `
       <section class="day ${d === todayIdx ? 'today' : ''}">
         <header><h4>${name} <small>${fmtDay(d)}</small></h4>${dayKcal(d) ? `<span class="small muted">≈ ${dayKcal(d)} kcal/pers.</span>` : ''}</header>
         ${MEALS.filter((x) => m().meals[x.id]).map((meal) => `
           <div class="meal"><div class="meal-label">${meal.label}</div>
-            ${COURSE_ORDER.filter((c) => m().courses[c]).map((c) => courseRow(d, meal.id, c)).join('')}
+            ${coursesOf(meal).map((c) => courseRow(d, meal.id, c)).join('')}
           </div>`).join('')}
       </section>`).join('');
   };
@@ -137,7 +144,7 @@ export function render(el) {
         <div class="field"><span>Repas</span><div class="chips">
           ${MEALS.map((x) => `<button class="chip ${m().meals[x.id] ? 'on' : ''}" data-meal="${x.id}">${x.label}</button>`).join('')}
         </div></div>
-        <div class="field"><span>Composition</span><div class="chips">
+        <div class="field"><span>Composition du midi et du soir</span><div class="chips">
           ${COURSE_ORDER.map((c) => `<button class="chip ${m().courses[c] ? 'on' : ''}" data-course-opt="${c}">${categoryById(c).emoji} ${categoryById(c).label}</button>`).join('')}
         </div></div>
         <div class="field"><span>Régimes</span><div id="mdiets">${dietChips(diets())}</div></div>
