@@ -222,8 +222,48 @@ export async function fetchVideoRecipe(url, text = '') {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.error) throw new Error(data.error || `Erreur du relais (${res.status})`);
+  return aiToDraft(data, url, data.usedVideo ? '🤖 Recette lue dans la vidéo par l’IA : vérifie les quantités.' : '🤖 Recette mise en forme par l’IA à partir de la description.');
+}
+
+// Réduit une photo avant l'envoi (le texte reste lisible, l'envoi est plus rapide)
+function photoToBlob(file, max = 2000) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const src = URL.createObjectURL(file);
+    img.onload = () => {
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(src);
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error('Image illisible'))), 'image/jpeg', 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(src); reject(new Error('Cette image ne peut pas être lue')); };
+    img.src = src;
+  });
+}
+
+/** Envoie une ou plusieurs photos de recette au relais : Gemini lit la recette. */
+export async function fetchPhotoRecipe(files, text = '') {
+  const base = relayBase();
+  if (!base) throw new Error('Relais non configuré');
+  const form = new FormData();
+  for (const [i, f] of [...files].slice(0, 6).entries()) form.append('image', await photoToBlob(f), `photo-${i + 1}.jpg`);
+  if (text.trim()) form.append('text', text.trim());
+  let res;
+  try {
+    res = await withTimeout(fetch(`${base}/photo`, { method: 'POST', body: form }), 120000);
+  } catch (e) {
+    throw new Error(e.message === 'timeout' ? 'L’IA met trop de temps à répondre.' : 'Pas de connexion avec le relais.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.error) throw new Error(data.error || `Erreur du relais (${res.status})`);
+  return aiToDraft(data, '', '📷 Recette lue sur une photo par l’IA : vérifie les quantités.');
+}
+
+function aiToDraft(data, url, note) {
   const rawIngredients = (data.ingredients || []).map((s) => String(s).trim()).filter(Boolean);
-  const note = data.usedVideo ? '🤖 Recette lue dans la vidéo par l’IA : vérifie les quantités.' : '🤖 Recette mise en forme par l’IA à partir de la description.';
   return {
     title: data.title || '',
     category: CATEGORY_IDS.includes(data.category) ? data.category : '',

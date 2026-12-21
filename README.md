@@ -31,7 +31,8 @@ Un carnet commun à plusieurs téléphones (par exemple toi et ta famille) :
 ## Importer une recette
 
 - **Lien d'un site de recettes** (Marmiton, 750g, Cuisine AZ, la plupart des blogs) : colle le lien. Titre, ingrédients, étapes, temps et photo sont récupérés.
-- **Vidéo Instagram, TikTok ou YouTube** : avec le relais Cloudflare (voir « Lire les vidéos avec l'IA »), colle simplement le lien : l'IA Gemini regarde la vidéo (ce qui est dit et écrit à l'écran) et rédige la recette en français. Sans relais, colle le lien **et** la description de la vidéo : les ingrédients et les étapes sont détectés dans le texte. Dans les deux cas, la vidéo reste visible dans la fiche.
+- **Vidéo Instagram, TikTok ou YouTube** : avec le relais Cloudflare (voir « Lire les vidéos et les photos avec l'IA »), colle simplement le lien : l'IA Gemini regarde la vidéo (ce qui est dit et écrit à l'écran) et rédige la recette en français. Sans relais, colle le lien **et** la description de la vidéo : les ingrédients et les étapes sont détectés dans le texte. Dans les deux cas, la vidéo reste visible dans la fiche.
+- **Photo** (page de livre de cuisine, recette écrite à la main, capture d'écran) : avec le relais Cloudflare, l'IA lit le texte de la photo, même manuscrit, et remplit la recette en français. Plusieurs photos possibles si la recette tient sur plusieurs pages. Bouton ＋ → « Depuis une photo ».
 - **Texte collé** (message, notes…) : l'appli repère les ingrédients et les étapes.
 - **Partager depuis une autre appli** (Android, appli installée) : bouton Partager d'Instagram ou de Chrome → « Mes recettes ».
 - **Favori « Importer recette »** : un favori spécial qui récupère la recette de la page ouverte (explications dans l'appli, page Importer).
@@ -87,9 +88,9 @@ python3 -m http.server 8000
 
 Puis ouvre http://localhost:8000. Le mode hors connexion et l'installation demandent HTTPS ou `localhost`.
 
-## Lire les vidéos avec l'IA (Cloudflare + Gemini, gratuit)
+## Lire les vidéos et les photos avec l'IA (Cloudflare + Gemini, gratuit)
 
-Beaucoup de reels n'ont pas la recette dans leur description : elle n'est que dans la vidéo. Un petit relais gratuit sur Cloudflare récupère la vidéo et la fait « regarder » par Gemini, l'IA de Google, qui rédige la recette en français. La clé Gemini reste cachée dans le relais : elle n'apparaît jamais dans l'appli ni dans ce dépôt.
+Beaucoup de reels n'ont pas la recette dans leur description : elle n'est que dans la vidéo. Un petit relais gratuit sur Cloudflare récupère la vidéo et la fait « regarder » par Gemini, l'IA de Google, qui rédige la recette en français. Le même relais lit aussi les recettes en photo (livre, fiche écrite à la main, capture d'écran). La clé Gemini reste cachée dans le relais : elle n'apparaît jamais dans l'appli ni dans ce dépôt.
 
 **1. Créer une clé Gemini (2 min)**
 1. Va sur [aistudio.google.com/apikey](https://aistudio.google.com/apikey) et connecte-toi avec ton compte Google.

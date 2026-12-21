@@ -49,7 +49,7 @@ export function render(el, params, query) {
       ${isDraft ? `<div class="notice ok">✨ Recette importée${r.video ? ` depuis ${esc(r.video)}` : ''} : vérifie et complète avant d’enregistrer.${
     !r.ingredients?.length ? '<br><b>Aucun ingrédient trouvé.</b> Copie la description de la vidéo ou la liste d’ingrédients et colle-la ci-dessous.' : ''}${
     r.translated ? '<br>🌍 Traduite de l’anglais (mesures américaines converties en grammes, ml et °C).' : ''}${
-    r.ai ? '<br>🤖 Recette rédigée par l’IA d’après la vidéo : relis bien les quantités.' : ''}</div>` : ''}
+    r.ai ? '<br>🤖 Recette rédigée par l’IA : relis bien les quantités.' : ''}</div>` : ''}
       ${videoAiAvailable(r.sourceUrl) && !r.ingredients?.length ? `<div class="notice translate-bar" id="ai-bar">🤖 La recette est dans la vidéo ?
         <button type="button" class="btn small primary" id="ai-read">Lire la vidéo avec l’IA</button></div>` : ''}
       <div class="notice translate-bar hidden" id="translate-bar">🌍 Cette recette semble être en anglais.

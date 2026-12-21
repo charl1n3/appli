@@ -3,7 +3,9 @@
 // Il fait deux choses :
 //  1. GET  /?url=…   récupère la page d'un site de recettes (Marmiton…) et la renvoie à l'appli ;
 //  2. POST /video    { url, text } : récupère une vidéo Instagram ou YouTube (ou la description d'un TikTok)
-//                    et la fait « regarder » par l'IA Gemini de Google, qui renvoie la recette en français.
+//                    et la fait « regarder » par l'IA Gemini de Google, qui renvoie la recette en français ;
+//  3. POST /photo    formulaire avec une ou plusieurs photos (champ « image ») : Gemini lit la recette
+//                    sur les photos (livre de cuisine, fiche écrite à la main, capture d'écran).
 //
 // Réglages du worker (Settings → Variables and Secrets) :
 //  - GEMINI_API_KEY  (Secret) : clé gratuite créée sur https://aistudio.google.com/apikey
@@ -15,6 +17,8 @@
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 const API = 'https://generativelanguage.googleapis.com';
 const MAX_VIDEO = 60 * 1024 * 1024; // 60 Mo
+const MAX_PHOTO = 10 * 1024 * 1024; // 10 Mo par photo
+const MAX_PHOTOS = 6;
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -42,6 +46,13 @@ export default {
         if (!env.GEMINI_API_KEY) throw new HttpError(500, 'La clé GEMINI_API_KEY n’est pas réglée dans le worker.');
         const body = await request.json().catch(() => ({}));
         return json(await videoRecipe(String(body.url || ''), String(body.text || ''), env, ctx));
+      }
+      if (path.endsWith('/photo')) {
+        if (request.method !== 'POST') throw new HttpError(405, 'Utilise POST');
+        if (!env.GEMINI_API_KEY) throw new HttpError(500, 'La clé GEMINI_API_KEY n’est pas réglée dans le worker.');
+        const form = await request.formData().catch(() => null);
+        if (!form) throw new HttpError(400, 'Photos manquantes');
+        return json(await photoRecipe(form.getAll('image').filter((f) => typeof f === 'object'), String(form.get('text') || ''), env, ctx));
       }
       if (path.endsWith('/ping')) return json({ ok: true, ia: !!env.GEMINI_API_KEY });
       return await relayPage(request, cors);
@@ -86,11 +97,56 @@ async function videoRecipe(url, text, env, ctx) {
     if (!recipe.isRecipe || !recipe.ingredients?.length) throw new HttpError(422, 'L’IA n’a pas trouvé de recette dans cette vidéo.');
     return { ...recipe, caption: media.caption || '', image: media.thumb ? await dataUrl(media.thumb) : '', usedVideo };
   } finally {
-    // Les fichiers envoyés à Gemini sont supprimés tout de suite (sinon ils le sont automatiquement après 48 h)
-    for (const f of uploaded) {
-      ctx.waitUntil(fetch(`${API}/v1beta/${f.name}`, { method: 'DELETE', headers: { 'x-goog-api-key': env.GEMINI_API_KEY } }).catch(() => {}));
-    }
+    deleteFiles(uploaded, env, ctx);
   }
+}
+
+// Les fichiers envoyés à Gemini sont supprimés tout de suite (sinon ils le sont automatiquement après 48 h)
+function deleteFiles(files, env, ctx) {
+  for (const f of files) {
+    ctx.waitUntil(fetch(`${API}/v1beta/${f.name}`, { method: 'DELETE', headers: { 'x-goog-api-key': env.GEMINI_API_KEY } }).catch(() => {}));
+  }
+}
+
+// ---------- 3. Recette à partir de photos ----------
+async function photoRecipe(images, text, env, ctx) {
+  if (!images.length) throw new HttpError(400, 'Aucune photo reçue');
+  if (images.length > MAX_PHOTOS) throw new HttpError(400, `${MAX_PHOTOS} photos au maximum`);
+  const parts = [];
+  const uploaded = [];
+  try {
+    for (const img of images) {
+      if (img.size > MAX_PHOTO) throw new HttpError(413, 'Photo trop lourde (10 Mo au maximum).');
+      const type = (img.type || 'image/jpeg').split(';')[0];
+      if (!type.startsWith('image/')) throw new HttpError(415, 'Ce fichier n’est pas une image.');
+      const file = await uploadBytes(await img.arrayBuffer(), type, env);
+      uploaded.push(file);
+      parts.push({ fileData: { fileUri: file.uri, mimeType: file.mimeType } });
+    }
+    parts.push({ text: photoPrompt(text.slice(0, 4000), images.length) });
+    const recipe = await askGemini(parts, env);
+    if (!recipe.isRecipe || !recipe.ingredients?.length) throw new HttpError(422, 'L’IA n’a pas trouvé de recette lisible sur cette photo.');
+    return recipe;
+  } finally {
+    deleteFiles(uploaded, env, ctx);
+  }
+}
+
+function photoPrompt(text, count) {
+  return `Tu es l'assistant d'une appli de recettes française.
+${count > 1 ? `Voici ${count} photos d'une même recette (plusieurs pages, dans l'ordre).` : 'Voici la photo d’une recette.'}
+Il peut s'agir d'une page de livre ou de magazine, d'une fiche écrite à la main, d'une capture d'écran ou d'un emballage.
+Lis attentivement tout le texte, y compris l'écriture manuscrite, et recopie la recette fidèlement.
+${text ? `Précision de l'utilisateur : « ${text} »
+` : ''}
+Rédige la recette EN FRANÇAIS (traduis-la si elle est dans une autre langue).
+- Ingrédients : un par ligne, au format « 200 g de farine », « 2 œufs », « 1 c. à soupe d'huile d'olive ».
+  Garde les quantités écrites ; convertis seulement les cups, oz et lb en unités françaises.
+- Étapes : dans l'ordre, une étape par élément, sans numéro, avec les temps et les températures en °C.
+- servings : nombre de personnes indiqué (sinon estime-le). prepTime et cookTime en minutes (0 si inconnu).
+- category : petitdej, entree, plat, dessert ou gouter.
+- notes : astuces ou variantes écrites sur la photo, et les mots que tu n'as pas pu lire. Chaîne vide sinon.
+- isRecipe : false s'il n'y a pas de recette lisible sur la photo.`;
 }
 
 function prompt(caption, hasMedia) {
@@ -156,8 +212,10 @@ async function uploadToGemini(url, type, env) {
   if (+(res.headers.get('content-length') || 0) > MAX_VIDEO) throw new HttpError(413, 'Vidéo trop longue pour être analysée.');
   const bytes = await res.arrayBuffer();
   if (bytes.byteLength > MAX_VIDEO) throw new HttpError(413, 'Vidéo trop longue pour être analysée.');
-  const mimeType = (res.headers.get('content-type') || type).split(';')[0];
+  return uploadBytes(bytes, (res.headers.get('content-type') || type).split(';')[0], env);
+}
 
+async function uploadBytes(bytes, mimeType, env) {
   const start = await fetch(`${API}/upload/v1beta/files`, {
     method: 'POST',
     headers: {

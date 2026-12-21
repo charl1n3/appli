@@ -1,7 +1,7 @@
 // Page d'import : lien (Marmiton, blog…), vidéo (Instagram, TikTok, YouTube) ou texte collé.
 import { state } from '../store.js';
 import { buildDraft, fetchRecipeFromUrl, fromJsonLd, videoInfo, firstUrl, bookmarkletCode, draftIsEnglish, translateDraft,
-  parseRecipeText, videoAiAvailable, fetchVideoRecipe } from '../importer.js';
+  parseRecipeText, videoAiAvailable, fetchVideoRecipe, fetchPhotoRecipe, relayBase } from '../importer.js';
 import { esc, $, toast } from '../ui.js';
 
 const isIosSafariTab = () => navigator.standalone === false; // iPhone/iPad, hors appli installée
@@ -58,10 +58,21 @@ export function render(el, params, query) {
   const prefillUrl = query.get('url') || '';
   const prefillText = query.get('text') || '';
   const textMode = query.get('mode') === 'texte';
+  const photoMode = query.get('mode') === 'photo';
+  const photoBlock = `
+      <section class="block photo-import ${photoMode ? 'highlight' : ''}" id="photo-block">
+        <h3>📷 Depuis une photo</h3>
+        <p class="small muted">Page d’un livre de cuisine, recette écrite à la main, capture d’écran… L’IA lit le texte et remplit la recette (en français). Tu peux choisir plusieurs photos si la recette tient sur plusieurs pages.</p>
+        ${relayBase()
+    ? `<label class="btn ${photoMode ? 'primary' : ''} big"><span>📷 Prendre ou choisir une photo</span><input type="file" id="photo-file" accept="image/*" multiple hidden></label>
+        <div id="photo-status" class="status"></div>`
+    : '<p class="small">⚙️ Il faut d’abord brancher le relais de l’IA (voir le README, « Lire les vidéos et les photos avec l’IA »).</p>'}
+      </section>`;
 
   el.innerHTML = `
     <div class="import">
-      <p class="lead">Ajoute une recette trouvée ailleurs : un lien de site de recettes, une vidéo, ou du texte copié.</p>
+      <p class="lead">Ajoute une recette trouvée ailleurs : un lien de site de recettes, une vidéo, une photo ou du texte copié.</p>
+      ${photoMode ? photoBlock : ''}
 
       <label class="field"><span>🔗 Lien de la recette ou de la vidéo</span>
         <input id="url" type="url" inputmode="url" placeholder="https://www.marmiton.org/recettes/…" value="${esc(prefillUrl)}"></label>
@@ -72,6 +83,7 @@ export function render(el, params, query) {
 
       <button class="btn primary big" id="go">✨ Importer</button>
       <div id="status" class="status"></div>
+      ${photoMode ? '' : photoBlock}
 
       <details class="help">
         <summary>💡 Comment ça marche ?</summary>
@@ -101,6 +113,29 @@ export function render(el, params, query) {
   $('#bm-link', el).setAttribute('href', bm);
   $('#bm-link', el).addEventListener('click', (e) => { e.preventDefault(); toast('Glisse ce bouton dans ta barre de favoris'); });
   $('#copy-bm', el).addEventListener('click', async () => { await navigator.clipboard.writeText(bm); toast('📋 Code du favori copié'); });
+
+  // Import depuis une photo
+  $('#photo-file', el)?.addEventListener('change', async (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    if (!files.length) return;
+    const out = $('#photo-status', el);
+    const label = e.target.closest('label');
+    label.classList.add('disabled');
+    out.className = 'status';
+    out.innerHTML = `<span class="spinner"></span> 🤖 L’IA lit ${files.length > 1 ? `les ${files.length} photos` : 'la photo'}… (environ 15 secondes)`;
+    try {
+      const data = await fetchPhotoRecipe(files, $('#text', el).value);
+      out.innerHTML = '';
+      await goToDraft(buildDraft({ data }), (html) => { out.innerHTML = html; });
+    } catch (err) {
+      console.warn(err);
+      out.className = 'status error';
+      out.textContent = '😕 ' + err.message;
+    } finally {
+      label.classList.remove('disabled');
+    }
+  });
 
   const urlInput = $('#url', el);
   const hint = () => {

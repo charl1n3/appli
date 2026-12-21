@@ -25,6 +25,7 @@ export function openAddMenu() {
     <div class="action-list">
       <a class="action" href="#/nouvelle" data-close><span>✍️</span><div><b>Créer une recette</b><small>Écrire la recette moi-même</small></div></a>
       <a class="action" href="#/importer" data-close><span>🔗</span><div><b>Importer depuis un lien</b><small>Marmiton, 750g, blog, Instagram, TikTok, YouTube…</small></div></a>
+      <a class="action" href="#/importer?mode=photo" data-close><span>📷</span><div><b>Depuis une photo</b><small>Livre de cuisine, recette écrite à la main, capture d’écran…</small></div></a>
       <a class="action" href="#/importer?mode=texte" data-close><span>📋</span><div><b>Coller un texte</b><small>La description d’une vidéo, un message, des notes…</small></div></a>
       <a class="action" href="#/idees" data-close><span>💡</span><div><b>Piocher dans les idées</b><small>Des recettes prêtes à ajouter</small></div></a>
       <a class="action" href="#/carnet" data-close><span>👨‍👩‍👧</span><div><b>Carnet partagé</b><small>${state.carnet ? `« ${esc(state.carnet.name)} »` : 'Partager des recettes avec tes proches'}</small></div></a>

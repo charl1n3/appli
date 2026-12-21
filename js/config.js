@@ -7,7 +7,7 @@ export const FIREBASE = {
 };
 
 // Relais Cloudflare (worker/relais-cloudflare.js) : lecture des vidéos par l'IA Gemini et import par lien.
-// Son adresse n'est pas secrète : la clé Gemini reste cachée dans le worker. Voir le README, section « Lire les vidéos ».
+// Son adresse n'est pas secrète : la clé Gemini reste cachée dans le worker. Voir le README, section « Lire les vidéos et les photos avec l'IA ».
 export const RELAIS = {
   url: '',
 };

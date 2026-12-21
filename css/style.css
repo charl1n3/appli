@@ -318,3 +318,5 @@ summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
   body { padding: 0; }
 }
 .translate-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: var(--primary-soft); }
+.photo-import.highlight { outline: 2px solid var(--primary); }
+label.btn.disabled { pointer-events: none; opacity: .6; }
