@@ -36,6 +36,7 @@ export const DEFAULT_SETTINGS = {
   diets: [],
   proxy: '',
   publicProxy: true,
+  pseudo: '',
 };
 
 const DEFAULT_MENU = () => ({
@@ -61,6 +62,7 @@ export const state = {
   menu: DEFAULT_MENU(),
   settings: { ...DEFAULT_SETTINGS },
   draft: null, // recette en cours d'import, pas encore enregistrée
+  carnet: null, // carnet partagé rejoint : { code, name, pseudo, lastSync, pendingDeletes }
 };
 
 const builtins = BUILTIN_RECIPES.map((r) => ({
@@ -72,13 +74,14 @@ export const uid = () => Date.now().toString(36) + Math.random().toString(36).sl
 
 export async function loadState() {
   try {
-    const [recipes, shopping, menu, settings] = await Promise.all(
-      ['recipes', 'shopping', 'menu', 'settings'].map(idbGet),
+    const [recipes, shopping, menu, settings, carnet] = await Promise.all(
+      ['recipes', 'shopping', 'menu', 'settings', 'carnet'].map(idbGet),
     );
     state.recipes = Array.isArray(recipes) ? recipes : [];
     state.shopping = Array.isArray(shopping) ? shopping : [];
     state.menu = menu ? { ...DEFAULT_MENU(), ...menu } : DEFAULT_MENU();
     state.settings = { ...DEFAULT_SETTINGS, ...(settings || {}) };
+    state.carnet = carnet || null;
   } catch (e) {
     console.error('Lecture du stockage impossible', e);
   }
@@ -110,15 +113,26 @@ export function saveRecipe(recipe) {
   } else {
     const i = state.recipes.findIndex((r) => r.id === recipe.id);
     recipe.updatedAt = now;
+    if (recipe.carnet && state.carnet) {
+      recipe.dirty = now; // à envoyer au carnet partagé
+      recipe.editor = state.carnet.pseudo;
+    }
     if (i >= 0) state.recipes[i] = recipe; else state.recipes.unshift(recipe);
   }
   save('recipes');
+  if (recipe.carnet) window.dispatchEvent(new CustomEvent('carnet-dirty'));
   return recipe;
 }
 
 export function deleteRecipe(id) {
-  state.recipes = state.recipes.filter((r) => r.id !== id);
+  const r = state.recipes.find((x) => x.id === id);
+  state.recipes = state.recipes.filter((x) => x.id !== id);
   save('recipes');
+  if (r?.carnet && state.carnet) {
+    state.carnet.pendingDeletes.push(id); // supprimée aussi pour les autres membres
+    save('carnet');
+    window.dispatchEvent(new CustomEvent('carnet-dirty'));
+  }
 }
 
 export const totalTime = (r) => (+r.prepTime || 0) + (+r.cookTime || 0);

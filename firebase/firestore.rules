@@ -1,0 +1,14 @@
+rules_version = '2';
+// Règles de sécurité du carnet partagé « Mes recettes ».
+// Seul celui qui connaît le code d'un carnet (14 caractères) peut lire ou modifier ses recettes.
+// Personne ne peut lister les carnets existants.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /carnets/{code}/{coll}/{id} {
+      allow read: if code.size() >= 14 && coll in ['recettes', 'meta'];
+      allow write: if code.size() >= 14 && coll in ['recettes', 'meta']
+        && request.resource.size() < 60
+        && (!('json' in request.resource.data) || request.resource.data.json.size() < 900000);
+    }
+  }
+}

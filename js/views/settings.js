@@ -17,6 +17,12 @@ export function render(el) {
     </section>
 
     <section class="block">
+      <h3>👨‍👩‍👧 Carnet partagé</h3>
+      <p class="small muted">${state.carnet ? `Tu fais partie du carnet <b>« ${esc(state.carnet.name)} »</b>.` : 'Partage des recettes avec tes proches : vous voyez toutes les mêmes recettes, sur chaque téléphone.'}</p>
+      <a class="btn" href="#/carnet">${state.carnet ? 'Ouvrir le carnet' : 'Créer ou rejoindre un carnet'}</a>
+    </section>
+
+    <section class="block">
       <h3>💾 Sauvegarde</h3>
       <p class="small muted">Tes recettes sont enregistrées <b>uniquement sur cet appareil</b>. Exporte-les de temps en temps (dans Fichiers, Drive, par mail…) pour ne rien perdre et pour les transférer sur un autre téléphone.</p>
       <div class="row wrap">

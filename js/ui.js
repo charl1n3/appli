@@ -49,7 +49,7 @@ export function recipeCard(r, { extra = '' } = {}) {
   return `<a class="card recipe-card" href="#/recette/${encodeURIComponent(r.id)}">
     ${thumb(r)}
     <div class="card-body">
-      <div class="card-title">${r.favorite ? '⭐ ' : ''}${esc(r.title || 'Sans titre')}</div>
+      <div class="card-title">${r.favorite ? '⭐ ' : ''}${r.carnet ? '<span title="Carnet partagé">👨‍👩‍👧</span> ' : ''}${esc(r.title || 'Sans titre')}</div>
       <div class="card-meta">${esc(categoryById(r.category).label)}${meta ? ' · ' + meta : ''}</div>
       <div class="tags mini">${tagChips(r, 3)}</div>
       ${extra}

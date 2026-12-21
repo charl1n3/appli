@@ -5,6 +5,7 @@ import { formatIngredient, ingredientToText } from '../ingredients.js';
 import { kcalInfo, estimateKcal } from '../nutrition.js';
 import { videoInfo } from '../importer.js';
 import { addRecipeToShopping } from '../shopping.js';
+import { shareRecipe, unshareRecipe } from '../carnet.js';
 import { esc, $, $$, thumb, tagChips, fmtTime, toast, confirmModal, stepper, bindStepper, emptyState, shareOrCopy } from '../ui.js';
 
 let wakeLock = null;
@@ -57,6 +58,10 @@ export function render(el, { id }) {
       <div class="tags">${tagChips(r)}</div>
 
       ${r.builtin ? `<div class="notice">💡 Recette d’idée fournie avec l’appli. Ajoute-la à tes recettes pour la modifier.</div>` : ''}
+      ${!r.builtin && state.carnet ? (r.carnet
+    ? `<div class="notice carnet-notice"><span>👨‍👩‍👧 Dans le carnet <b>« ${esc(state.carnet.name)} »</b>${r.author ? ` · ajoutée par ${esc(r.author)}` : ''}${r.editor && r.editor !== r.author ? ` · modifiée par ${esc(r.editor)}` : ''}</span>
+         <button class="btn small ghost" id="unshare">Retirer du carnet</button></div>`
+    : `<div class="notice carnet-notice"><span>🔒 Recette privée</span> <button class="btn small" id="share-carnet">👨‍👩‍👧 Partager dans le carnet</button></div>`) : ''}
 
       <div class="actions-bar">
         <button class="btn primary" id="to-shop">🛒 Ajouter aux courses</button>
@@ -132,8 +137,22 @@ export function render(el, { id }) {
   $('#show-video', el)?.addEventListener('click', () => {
     $('#video-slot', el).innerHTML = `<div class="video ${video.platform === 'YouTube' ? 'wide' : 'tall'}"><iframe src="${esc(video.embed)}" allowfullscreen loading="lazy" allow="encrypted-media; picture-in-picture"></iframe></div>`;
   });
+  $('#share-carnet', el)?.addEventListener('click', () => {
+    shareRecipe(r);
+    toast('👨‍👩‍👧 Recette partagée dans le carnet');
+    render(el, { id });
+  });
+  $('#unshare', el)?.addEventListener('click', async () => {
+    if (!(await confirmModal('Retirer cette recette du carnet ? Elle disparaîtra chez les autres membres, mais tu gardes ta copie.', 'Retirer'))) return;
+    unshareRecipe(r);
+    toast('Recette retirée du carnet');
+    render(el, { id });
+  });
   $('#delete', el)?.addEventListener('click', async () => {
-    if (await confirmModal(`Supprimer « ${r.title} » ? Cette action est définitive.`, 'Supprimer')) {
+    const msg = r.carnet && state.carnet
+      ? `Supprimer « ${r.title} » ? Elle sera supprimée pour tous les membres du carnet.`
+      : `Supprimer « ${r.title} » ? Cette action est définitive.`;
+    if (await confirmModal(msg, 'Supprimer')) {
       deleteRecipe(r.id);
       toast('Recette supprimée');
       location.hash = '#/recettes';

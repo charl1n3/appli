@@ -4,13 +4,14 @@ import { state, matchesDiets } from '../store.js';
 import { stripAccents } from '../ingredients.js';
 import { esc, $, $$, recipeCard, dietChips, emptyState, modal } from '../ui.js';
 
-const filters = { q: '', cat: '', diets: [], fav: false, showDiets: false };
+const filters = { q: '', cat: '', diets: [], fav: false, shared: false, showDiets: false };
 
 const norm = (s) => stripAccents(String(s || '').toLowerCase());
 
 function matches(r) {
   if (filters.cat && r.category !== filters.cat) return false;
   if (filters.fav && !r.favorite) return false;
+  if (filters.shared && !r.carnet) return false;
   if (!matchesDiets(r, filters.diets)) return false;
   if (filters.q) {
     const hay = norm([r.title, r.notes, ...(r.ingredients || []).map((i) => i.name)].join(' '));
@@ -26,6 +27,7 @@ export function openAddMenu() {
       <a class="action" href="#/importer" data-close><span>🔗</span><div><b>Importer depuis un lien</b><small>Marmiton, 750g, blog, Instagram, TikTok, YouTube…</small></div></a>
       <a class="action" href="#/importer?mode=texte" data-close><span>📋</span><div><b>Coller un texte</b><small>La description d’une vidéo, un message, des notes…</small></div></a>
       <a class="action" href="#/idees" data-close><span>💡</span><div><b>Piocher dans les idées</b><small>Des recettes prêtes à ajouter</small></div></a>
+      <a class="action" href="#/carnet" data-close><span>👨‍👩‍👧</span><div><b>Carnet partagé</b><small>${state.carnet ? `« ${esc(state.carnet.name)} »` : 'Partager des recettes avec tes proches'}</small></div></a>
     </div>`);
   return m;
 }
@@ -50,6 +52,7 @@ export function render(el) {
     <div class="chips scroll" id="cats">
       <button class="chip ${!filters.cat && !filters.fav ? 'on' : ''}" data-cat="">Toutes</button>
       <button class="chip ${filters.fav ? 'on' : ''}" data-fav>⭐ Favoris</button>
+      ${state.carnet ? `<button class="chip ${filters.shared ? 'on' : ''}" data-shared>👨‍👩‍👧 Carnet</button>` : ''}
       ${CATEGORIES.map((c) => `<button class="chip ${filters.cat === c.id ? 'on' : ''}" data-cat="${c.id}">${c.emoji} ${c.plural}</button>`).join('')}
     </div>
     <div id="diets" class="${filters.showDiets || filters.diets.length ? '' : 'hidden'}">${dietChips(filters.diets)}</div>
@@ -64,9 +67,12 @@ export function render(el) {
   $('#cats', el).addEventListener('click', (e) => {
     const b = e.target.closest('.chip');
     if (!b) return;
-    if (b.hasAttribute('data-fav')) { filters.fav = !filters.fav; filters.cat = ''; } else { filters.cat = b.dataset.cat; filters.fav = false; }
+    if (b.hasAttribute('data-fav')) { filters.fav = !filters.fav; filters.shared = false; filters.cat = ''; }
+    else if (b.hasAttribute('data-shared')) { filters.shared = !filters.shared; filters.fav = false; filters.cat = ''; }
+    else { filters.cat = b.dataset.cat; filters.fav = false; filters.shared = false; }
     $$('#cats .chip', el).forEach((c) => c.classList.toggle('on',
-      c.hasAttribute('data-fav') ? filters.fav : (c.dataset.cat === filters.cat && !filters.fav)));
+      c.hasAttribute('data-fav') ? filters.fav : c.hasAttribute('data-shared') ? filters.shared
+        : (c.dataset.cat === filters.cat && !filters.fav && !filters.shared)));
     draw();
   });
   $('#diets', el).addEventListener('click', (e) => {

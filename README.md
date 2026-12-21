@@ -18,6 +18,16 @@ Dans chaque recette :
 - **Régimes et options** : sans gluten, sans lactose, végétarien, végan, anti-inflammatoire, IG bas, riche en protéines, sans sucre ajouté, sans œuf, sans fruits à coque, économique, plus **Rapide** (≤ 30 min) et **Léger** (≤ 450 kcal), calculés automatiquement. Les régimes « sans … » peuvent être détectés d'après les ingrédients.
 - Ingrédients et étapes à cocher pendant qu'on cuisine, **écran qui reste allumé**, partage de la recette.
 
+### 👨‍👩‍👧 Carnet partagé
+
+Un carnet commun à plusieurs téléphones (par exemple toi et ta famille) :
+
+- Une personne crée le carnet et obtient un **code** (ex. `C7Y4-6RTT-5UMY`) qu'elle envoie aux autres.
+- Chacun choisit, recette par recette, celles qu'il met dans le carnet. Les autres recettes restent privées.
+- Tout le monde peut ajouter, modifier ou supprimer les recettes du carnet. Les changements arrivent chez les autres en moins d'une minute.
+- Hors connexion, l'appli marche normalement, et les changements partent au retour du réseau.
+- La liste de courses, les menus et les favoris restent personnels.
+
 ## Importer une recette
 
 - **Lien d'un site de recettes** (Marmiton, 750g, Cuisine AZ, la plupart des blogs) : colle le lien. Titre, ingrédients, étapes, temps et photo sont récupérés.
@@ -47,6 +57,20 @@ Crée un compte, « Import from GitHub », choisis le dépôt `appli`. Pas de co
 
 - **iPhone** : ouvre l'adresse dans **Safari** → bouton Partager → **« Sur l'écran d'accueil »**.
 - **Android** : ouvre l'adresse dans **Chrome** → menu ⋮ → **« Installer l'application »**.
+
+## Activer le carnet partagé (Firebase, gratuit)
+
+Le carnet partagé stocke les recettes communes dans **Firestore**, une base de données de Google. L'offre gratuite (Spark, sans carte bancaire) suffit largement pour une famille.
+
+1. Va sur [console.firebase.google.com](https://console.firebase.google.com) → **Créer un projet** → nom `mes-recettes` → désactive Google Analytics → **Créer**.
+2. Dans le menu de gauche : **Créer → Firestore Database → Créer une base de données**. Emplacement : `europe-west9 (Paris)`. Choisis **Démarrer en mode production**.
+3. Onglet **Règles** : remplace tout le texte par le contenu de [`firebase/firestore.rules`](firebase/firestore.rules), puis **Publier**.
+4. ⚙️ **Paramètres du projet** → **Vos applications** → icône **Web `</>`** → surnom `Mes recettes` (pas besoin de Firebase Hosting) → **Enregistrer l'application**.
+5. Dans le bloc `firebaseConfig` affiché, copie `projectId` et `apiKey` dans [`js/config.js`](js/config.js).
+
+Ces deux valeurs ne sont pas secrètes : la sécurité vient des règles, qui n'autorisent l'accès à un carnet qu'avec son code de 12 caractères, et qui empêchent de lister les carnets existants.
+
+Pour plus de sécurité, tu peux limiter la clé à ton site : [console.cloud.google.com](https://console.cloud.google.com) → **API et services → Identifiants** → ta clé « Browser key » → **Restrictions relatives aux applications : Sites web** → ajoute `https://charl1n3.github.io/*`.
 
 ## Sauvegarde
 
@@ -82,7 +106,10 @@ js/ingredients.js       lecture des quantités, ajustement des portions, rayons
 js/nutrition.js         estimation des calories
 js/importer.js          import par lien, vidéo ou texte
 js/shopping.js          liste de courses
+js/config.js            configuration Firebase du carnet partagé
+js/carnet.js            synchronisation du carnet partagé (API REST de Firestore)
 js/views/*.js           une page par fichier
+firebase/               règles de sécurité Firestore
 worker/                 relais facultatif pour l'import par lien
 ```
 

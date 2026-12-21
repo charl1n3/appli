@@ -9,8 +9,10 @@ import * as ideas from './views/ideas.js';
 import * as menus from './views/menus.js';
 import * as shopping from './views/shopping.js';
 import * as settings from './views/settings.js';
+import * as carnetView from './views/carnet.js';
+import { sync, scheduleSync } from './carnet.js';
 
-window.APP_VERSION = '1.2.0';
+window.APP_VERSION = '1.3.0';
 
 const ROUTES = [
   [/^\/?$/, recipes, 'recettes'],
@@ -23,6 +25,7 @@ const ROUTES = [
   [/^\/menus$/, menus, 'menus'],
   [/^\/courses$/, shopping, 'courses'],
   [/^\/reglages$/, settings, ''],
+  [/^\/carnet$/, carnetView, 'recettes'],
 ];
 
 let firstRoute = true;
@@ -68,6 +71,18 @@ async function start() {
   window.addEventListener('hashchange', () => { navCount++; route(); });
   route();
   document.body.classList.add('ready');
+
+  // Carnet partagé : synchro au démarrage, au retour dans l'appli, toutes les 30 s et après chaque modification
+  window.addEventListener('carnet-dirty', () => scheduleSync());
+  window.addEventListener('carnet-sync', () => {
+    // Rafraîchit la liste des recettes si elle est affichée (jamais pendant une saisie)
+    const onList = /^(#\/?|#\/recettes)?$/.test(location.hash);
+    if (onList && !document.querySelector('.modal-wrap') && document.activeElement?.id !== 'q') route();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+  window.addEventListener('online', () => sync());
+  setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 30000);
+  sync();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Service worker non enregistré', e));
