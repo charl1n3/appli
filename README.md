@@ -1,1 +1,89 @@
-# appli
+# 🍲 Mes recettes
+
+Une appli de recettes à installer sur son téléphone, **sans serveur** : c'est un site web (PWA) qui s'ajoute à l'écran d'accueil et fonctionne ensuite **hors connexion**. Toutes les données restent sur le téléphone.
+
+## Ce que fait l'appli
+
+| Onglet | Fonctions |
+|---|---|
+| 📖 **Recettes** | Mes recettes : création, modification, photo, favoris, recherche par nom ou ingrédient, filtres par catégorie et par régime |
+| 💡 **Idées** | Suggestions par **entrée / plat / dessert / goûter** (38 recettes fournies + les miennes), filtres de régimes, bouton « Au hasard » |
+| 📅 **Menus** | Menus de la semaine générés automatiquement (midi et/ou soir, avec entrée et dessert si on veut), en respectant les régimes choisis. 🔒 pour garder un repas, 🔄 pour changer, choix manuel possible. Total des kcal par jour. « Tout ajouter aux courses » |
+| 🛒 **Courses** | Liste regroupée par rayon, quantités additionnées automatiquement (2 recettes avec des œufs = une seule ligne), cases à cocher, partage de la liste (SMS, WhatsApp…) |
+
+Dans chaque recette :
+
+- **Nombre de personnes ajustable** : toutes les quantités sont recalculées (250 g → 375 g, 1 l → 75 cl, 1 œuf → 2 œufs…).
+- **Calories** : estimées automatiquement à partir des ingrédients (table nutritionnelle intégrée d'environ 200 aliments), ou saisies à la main si on connaît la valeur exacte.
+- **Régimes et options** : sans gluten, sans lactose, végétarien, végan, anti-inflammatoire, IG bas, riche en protéines, sans sucre ajouté, sans œuf, sans fruits à coque, économique, plus **Rapide** (≤ 30 min) et **Léger** (≤ 450 kcal), calculés automatiquement. Les régimes « sans … » peuvent être détectés d'après les ingrédients.
+- Ingrédients et étapes à cocher pendant qu'on cuisine, **écran qui reste allumé**, partage de la recette.
+
+## Importer une recette
+
+- **Lien d'un site de recettes** (Marmiton, 750g, Cuisine AZ, la plupart des blogs) : colle le lien. Titre, ingrédients, étapes, temps et photo sont récupérés.
+- **Vidéo Instagram, TikTok ou YouTube** : colle le lien **et** la description de la vidéo (le texte sous la vidéo). Les ingrédients et les étapes sont détectés dans le texte, et la vidéo reste visible dans la fiche.
+- **Texte collé** (message, notes…) : l'appli repère les ingrédients et les étapes.
+- **Partager depuis une autre appli** (Android, appli installée) : bouton Partager d'Instagram ou de Chrome → « Mes recettes ».
+- **Favori « Importer recette »** : un favori spécial qui récupère la recette de la page ouverte (explications dans l'appli, page Importer).
+
+> Pour lire les sites de recettes, l'appli passe par un relais public gratuit (allorigins.win, puis corsproxy.io), parce qu'une page web n'a pas le droit de lire directement un autre site. Seule l'adresse de la recette est envoyée. Si ces relais ne répondent pas, tu peux créer ton propre relais (voir plus bas), utiliser le favori ou coller le texte.
+
+## Mettre l'appli en ligne (gratuit)
+
+L'appli est faite uniquement de fichiers statiques (HTML, CSS, JavaScript) : il n'y a rien à compiler.
+
+### Option 1 : GitHub Pages
+
+1. Sur GitHub : **Settings → Pages → Source : Deploy from a branch → `main` / `(root)`**.
+2. L'appli est disponible quelques minutes plus tard sur `https://<ton-pseudo>.github.io/appli/`.
+
+⚠️ GitHub Pages n'est gratuit que pour un dépôt **public**. Le code devient alors visible, mais **pas tes recettes**, qui restent sur ton téléphone.
+
+### Option 2 : Netlify ou Cloudflare Pages (le dépôt peut rester privé)
+
+Crée un compte, « Import from GitHub », choisis le dépôt `appli`. Pas de commande de build, dossier de publication : `/`.
+
+### Installer sur le téléphone
+
+- **iPhone** : ouvre l'adresse dans **Safari** → bouton Partager → **« Sur l'écran d'accueil »**.
+- **Android** : ouvre l'adresse dans **Chrome** → menu ⋮ → **« Installer l'application »**.
+
+## Sauvegarde
+
+Les recettes sont enregistrées dans le stockage du navigateur (IndexedDB), **sur le téléphone uniquement**. Pense à faire **Réglages → Exporter mes données** de temps en temps : tu obtiens un fichier `.json` à garder dans Fichiers, Drive ou par mail. Il sert aussi à transférer tes recettes sur un autre appareil (Réglages → Importer une sauvegarde).
+
+## Tester sur l'ordinateur
+
+```bash
+python3 -m http.server 8000
+```
+
+Puis ouvre http://localhost:8000. Le mode hors connexion et l'installation demandent HTTPS ou `localhost`.
+
+## Relais personnel (facultatif)
+
+Si les relais publics ne marchent plus, crée le tien en 5 minutes, gratuitement :
+
+1. Crée un compte sur [Cloudflare](https://dash.cloudflare.com) → **Workers & Pages → Create → Worker**.
+2. Remplace le code par celui de [`worker/relais-cloudflare.js`](worker/relais-cloudflare.js), puis **Deploy**.
+3. Copie l'adresse du worker (`https://xxx.workers.dev`) dans l'appli : **Réglages → Mon relais personnel**.
+
+## Organisation du code
+
+```
+index.html              page unique de l'appli
+manifest.webmanifest    nom, icônes, partage Android (rend l'appli installable)
+sw.js                   service worker : cache pour le mode hors connexion
+css/style.css           design (mode clair et sombre)
+js/app.js               démarrage et navigation entre les pages
+js/store.js             stockage local (IndexedDB)
+js/data.js              catégories, régimes et recettes d'idées
+js/ingredients.js       lecture des quantités, ajustement des portions, rayons
+js/nutrition.js         estimation des calories
+js/importer.js          import par lien, vidéo ou texte
+js/shopping.js          liste de courses
+js/views/*.js           une page par fichier
+worker/                 relais facultatif pour l'import par lien
+```
+
+Quand tu modifies des fichiers, change la `VERSION` dans `sw.js` pour que les téléphones récupèrent la nouvelle version (elle s'affiche au lancement suivant).

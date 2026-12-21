@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mes recettes</title>
+  <meta name="description" content="Mes recettes, idées, menus de la semaine et liste de courses, même hors connexion.">
+  <meta name="theme-color" content="#E2603A">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Recettes">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn hidden" id="back-btn" aria-label="Retour">‹</button>
+    <h1 id="page-title">Mes recettes</h1>
+    <a class="icon-btn" id="settings-btn" href="#/reglages" aria-label="Réglages">⚙️</a>
+  </header>
+
+  <main id="view" class="view">
+    <p class="loading">Chargement…</p>
+    <noscript>Cette appli a besoin de JavaScript.</noscript>
+  </main>
+
+  <nav class="tabbar" aria-label="Navigation principale">
+    <a href="#/recettes" data-tab="recettes"><span>📖</span>Recettes</a>
+    <a href="#/idees" data-tab="idees"><span>💡</span>Idées</a>
+    <a href="#/menus" data-tab="menus"><span>📅</span>Menus</a>
+    <a href="#/courses" data-tab="courses"><span>🛒</span>Courses</a>
+  </nav>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="modal-root"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

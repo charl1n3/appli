@@ -1,0 +1,27 @@
+{
+  "name": "Mes recettes",
+  "short_name": "Recettes",
+  "description": "Mes recettes, idées, menus de la semaine et liste de courses.",
+  "lang": "fr",
+  "start_url": "./#/recettes",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF8F1",
+  "theme_color": "#E2603A",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  },
+  "shortcuts": [
+    { "name": "Liste de courses", "url": "./#/courses" },
+    { "name": "Menus de la semaine", "url": "./#/menus" },
+    { "name": "Importer une recette", "url": "./#/importer" }
+  ]
+}
