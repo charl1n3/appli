@@ -1,9 +1,9 @@
 // Service worker : garde l'appli en cache pour qu'elle marche sans connexion.
-const VERSION = 'v1.3.1';
+const VERSION = 'v1.4.0';
 const CACHE = `recettes-${VERSION}`;
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
-  './js/app.js', './js/store.js', './js/data.js', './js/ingredients.js', './js/nutrition.js', './js/importer.js',
+  './js/app.js', './js/store.js', './js/data.js', './js/ingredients.js', './js/nutrition.js', './js/importer.js', './js/translate.js',
   './js/shopping.js', './js/ui.js', './js/config.js', './js/carnet.js',
   './js/views/recipes.js', './js/views/recipe-detail.js', './js/views/recipe-form.js', './js/views/import.js',
   './js/views/ideas.js', './js/views/menus.js', './js/views/shopping.js', './js/views/settings.js', './js/views/carnet.js',

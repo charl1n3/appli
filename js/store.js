@@ -36,6 +36,7 @@ export const DEFAULT_SETTINGS = {
   diets: [],
   proxy: '',
   publicProxy: true,
+  autoTranslate: true,
   pseudo: '',
 };
 

@@ -27,7 +27,7 @@ const UNIT_RE = UNITS.map((x) => x.re).join('|');
 const LINE_RE = new RegExp(`^${QTY}${RANGE}\\s*(?:(${UNIT_RE})(?=[\\s.,]|$)\\.?)?\\s*(?:de\\s+|d['’]\\s*)?(.*)$`, 'i');
 const AFTER_RE = new RegExp(`^(.+?)\\s*[:–-]\\s*${QTY}\\s*(?:(${UNIT_RE})(?=[\\s.,]|$)\\.?)?\\s*$`, 'i');
 
-function parseNumber(s) {
+export function parseNumber(s) {
   if (!s) return null;
   s = s.trim();
   if (FRACTIONS[s] != null) return FRACTIONS[s];

@@ -33,6 +33,12 @@ export function render(el) {
     </section>
 
     <section class="block">
+      <h3>🌍 Recettes en anglais</h3>
+      <label class="switch"><input type="checkbox" id="auto-translate" ${s.autoTranslate !== false ? 'checked' : ''}> <span>Traduire automatiquement en français les recettes importées</span></label>
+      <p class="small muted">Les cups, oz, lb et °F sont convertis en grammes, ml et °C. Le texte de la recette est envoyé au service gratuit Google Traduction (sauf si ton navigateur sait traduire tout seul).</p>
+    </section>
+
+    <section class="block">
       <h3>🔗 Import par lien</h3>
       <label class="switch"><input type="checkbox" id="public-proxy" ${s.publicProxy !== false ? 'checked' : ''}> <span>Utiliser un relais public pour lire les sites de recettes</span></label>
       <p class="small muted">Les sites comme Marmiton ne peuvent pas être lus directement depuis une page web. L’appli passe donc par un relais gratuit (allorigins.win, corsproxy.io) : seule l’adresse de la recette lui est envoyée.</p>
@@ -64,6 +70,7 @@ export function render(el) {
     b.classList.toggle('on');
     save('settings');
   });
+  $('#auto-translate', el).addEventListener('change', (e) => { s.autoTranslate = e.target.checked; save('settings'); });
   $('#public-proxy', el).addEventListener('change', (e) => { s.publicProxy = e.target.checked; save('settings'); });
   $('#proxy', el).addEventListener('change', (e) => { s.proxy = e.target.value.trim(); save('settings'); toast('Enregistré'); });
 

@@ -1,6 +1,7 @@
 // Import de recettes : lien d'un site (Marmiton…), vidéo (Instagram, TikTok, YouTube) ou texte collé.
 import { parseIngredient, looksLikeIngredient, suggestTags } from './ingredients.js';
 import { state } from './store.js';
+import { isEnglish, translateRecipe } from './translate.js';
 
 // ---------- Vidéos ----------
 export function videoInfo(url) {
@@ -21,9 +22,9 @@ export const firstUrl = (text) => (String(text || '').match(/https?:\/\/[^\s<>"'
 
 // ---------- Texte libre (description Insta, notes, copier-coller) ----------
 const H_INGR = /^(?:les\s+)?ingr[ée]dients?\b\s*[:：]?/i;
-const H_STEPS = /^(?:la\s+)?(?:pr[ée]paration|[ée]tapes?|instructions?|recette|m[ée]thode|d[ée]roul[ée]|progression)\b\s*[:：]?/i;
-const STEP_NUM = /^(?:[ée]tape\s*)?\d+\s*[.)/:-]\s*|^[ée]tape\s*\d+\s*/i;
-const SERVINGS = /(?:pour|portions?\s*[:：]?)\s*(\d+)\s*(?:personnes?|pers\.?|parts?|portions?)?/i;
+const H_STEPS = /^(?:la\s+)?(?:pr[ée]paration|[ée]tapes?|instructions?|recette|m[ée]thode|method|directions?|steps?|how to make|d[ée]roul[ée]|progression)\b\s*[:：]?/i;
+const STEP_NUM = /^(?:(?:[ée]tape|step)\s*)?\d+\s*[.)/:-]\s*|^(?:[ée]tape|step)\s*\d+\s*/i;
+const SERVINGS = /(?:pour|portions?\s*[:：]?|serves|servings?\s*[:：]?|makes|yields?\s*[:：]?)\s*(\d+)\s*(?:personnes?|pers\.?|parts?|portions?|people|servings?)?/i;
 const HASHTAGS = /(^|\s)#[\p{L}\d_]+/gu;
 const LEADING_SYMBOLS = /^[\s\p{Extended_Pictographic}\uFE0F\u200D•\-–—*·▪◦►✓✔➡→]+/u;
 
@@ -35,9 +36,9 @@ export function parseRecipeText(text) {
   const out = { title: '', servings: null, ingredients: [], steps: [], prepTime: null, cookTime: null };
   const servingsMatch = raw.match(SERVINGS);
   if (servingsMatch) out.servings = +servingsMatch[1];
-  const prep = raw.match(/pr[ée]paration\s*[:：]?\s*(\d+)\s*(min|h)/i);
+  const prep = raw.match(/(?:pr[ée]paration|prep(?:aration)?(?:\s*time)?)\s*[:：]?\s*(\d+)\s*(min|h)/i);
   if (prep) out.prepTime = prep[2].toLowerCase() === 'h' ? +prep[1] * 60 : +prep[1];
-  const cook = raw.match(/cuisson\s*[:：]?\s*(\d+)\s*(min|h)/i);
+  const cook = raw.match(/(?:cuisson|cook(?:ing)?(?:\s*time)?|bake(?:\s*time)?)\s*[:：]?\s*(\d+)\s*(min|h)/i);
   if (cook) out.cookTime = cook[2].toLowerCase() === 'h' ? +cook[1] * 60 : +cook[1];
 
   const hasHeaders = lines.some((l) => H_INGR.test(l.replace(LEADING_SYMBOLS, '')));
@@ -53,7 +54,7 @@ export function parseRecipeText(text) {
       continue;
     }
     if (H_STEPS.test(line) && line.length < 40) { mode = 'steps'; continue; }
-    if (/^(?:pr[ée]paration|cuisson|repos|temps)\s*[:：]?\s*\d+/i.test(line)) continue;
+    if (/^(?:pr[ée]paration|cuisson|repos|temps|prep|cook|total|bake)(?:\s*time)?\s*[:：]?\s*\d+/i.test(line)) continue;
     if (mode === 'intro') { intro.push(line); continue; }
     if (mode === 'ingr') {
       if (STEP_NUM.test(line) && !looksLikeIngredient(line.replace(STEP_NUM, ''))) { mode = 'steps'; out.steps.push(line.replace(STEP_NUM, '')); continue; }
@@ -68,6 +69,7 @@ export function parseRecipeText(text) {
   }
   if (!out.title && intro.length) out.title = intro.find((l) => l.length < 90 && !SERVINGS.test(l)) || '';
   out.title = out.title.replace(/[\s\p{Extended_Pictographic}\uFE0F\u200D!:.]+$/u, '').trim();
+  out.rawIngredients = out.ingredients.map((l) => l.trim()).filter(Boolean);
   out.ingredients = out.ingredients.map(parseIngredient).filter(Boolean);
   // Étapes trop courtes collées ensemble (ex. retours à la ligne au milieu d'une phrase)
   out.steps = out.steps.filter((s) => s.length > 2);
@@ -118,10 +120,10 @@ const imageUrl = (img) => {
 
 function guessCategory(text) {
   const t = String(text || '').toLowerCase();
-  if (/entr[ée]e|ap[ée]ritif|soupe|velout|salade/.test(t)) return 'entree';
-  if (/dessert|g[aâ]teau|tarte sucr|cr[èe]me|mousse|glace|sorbet/.test(t)) return 'dessert';
-  if (/petit[- ]d[ée]j|brunch|porridge|granola|muesli|overnight|pain perdu|smoothie bowl/.test(t)) return 'petitdej';
-  if (/go[uû]ter|boisson|smoothie|biscuit|cookie|muffin|cr[êe]pe|pancake|gaufre|madeleine/.test(t)) return 'gouter';
+  if (/entr[ée]e|ap[ée]ritif|soupe|velout|salade|\bsoup|salad|starter|appetizer/.test(t)) return 'entree';
+  if (/dessert|g[aâ]teau|tarte sucr|cr[èe]me|mousse|glace|sorbet|brownie|fondant|tiramisu|cheesecake|crumble|clafoutis|flan\b|panna cotta|\bcake|\bpie\b|ice cream/.test(t)) return 'dessert';
+  if (/petit[- ]d[ée]j|brunch|porridge|granola|muesli|overnight|pain perdu|smoothie bowl|breakfast|oatmeal|french toast/.test(t)) return 'petitdej';
+  if (/go[uû]ter|boisson|smoothie|biscuit|cookie|muffin|cr[êe]pe|pancake|gaufre|madeleine|banana bread|snack|waffle/.test(t)) return 'gouter';
   if (/plat|principal|accompagnement|d[îi]ner|d[ée]jeuner/.test(t)) return 'plat';
   return '';
 }
@@ -130,7 +132,8 @@ function guessCategory(text) {
 export function fromJsonLd(r, url = '') {
   const yieldTxt = [].concat(r.recipeYield || []).map(String).join(' ');
   const servings = +(yieldTxt.match(/\d+/) || [0])[0] || null;
-  const ingredients = [].concat(r.recipeIngredient || r.ingredients || []).map((s) => parseIngredient(decode(String(s)))).filter(Boolean);
+  const rawIngredients = [].concat(r.recipeIngredient || r.ingredients || []).map((s) => decode(String(s)).trim()).filter(Boolean);
+  const ingredients = rawIngredients.map(parseIngredient).filter(Boolean);
   const cat = guessCategory([].concat(r.recipeCategory || []).join(' ')) || guessCategory(r.name);
   return {
     title: decode(r.name || ''),
@@ -139,6 +142,7 @@ export function fromJsonLd(r, url = '') {
     prepTime: isoMinutes(r.prepTime),
     cookTime: isoMinutes(r.cookTime) ?? (isoMinutes(r.totalTime) && isoMinutes(r.prepTime) ? isoMinutes(r.totalTime) - isoMinutes(r.prepTime) : null),
     ingredients,
+    rawIngredients,
     steps: flattenInstructions(r.recipeInstructions).filter((s) => s.length > 1),
     image: imageUrl(r.image),
     sourceUrl: r.url || url,
@@ -194,6 +198,28 @@ export async function fetchRecipeFromUrl(url) {
   throw lastError || new Error('Échec');
 }
 
+// ---------- Traduction des recettes en anglais ----------
+/** La recette du brouillon est-elle en anglais ? */
+export function draftIsEnglish(draft) {
+  const lines = draft.rawIngredients?.length ? draft.rawIngredients : (draft.ingredients || []).map((i) => i.name);
+  return isEnglish([draft.title, ...lines, ...(draft.steps || [])].join('\n'));
+}
+
+/** Traduit le brouillon en français (titre, ingrédients avec conversion des cups/oz/°F, étapes). */
+export async function translateDraft(draft) {
+  const ingredientLines = draft.rawIngredients?.length
+    ? draft.rawIngredients
+    : (draft.ingredients || []).map((i) => [i.qty, i.unit, i.name].filter((x) => x != null && x !== '').join(' '));
+  const t = await translateRecipe({ title: draft.title, ingredientLines, steps: draft.steps || [] });
+  const out = { ...draft, title: t.title, ingredients: t.ingredients, steps: t.steps, translated: true };
+  delete out.rawIngredients;
+  out.category = (draft.category && draft.category !== 'plat') ? draft.category : (guessCategory(out.title) || guessCategory(draft.title) || 'plat');
+  if (out.ingredients.length) { out.tags = suggestTags(out.ingredients); out.tagsSuggested = true; }
+  const note = '🌍 Recette traduite automatiquement de l’anglais : vérifie les quantités.';
+  out.notes = out.notes ? `${out.notes}\n${note}` : note;
+  return out;
+}
+
 // ---------- Construction du brouillon final ----------
 export function buildDraft({ url = '', text = '', data = null } = {}) {
   let draft = { title: '', category: 'plat', servings: null, prepTime: null, cookTime: null, ingredients: [], steps: [], image: '', sourceUrl: url, notes: '' };
@@ -204,7 +230,7 @@ export function buildDraft({ url = '', text = '', data = null } = {}) {
     draft.servings = draft.servings || p.servings;
     draft.prepTime = draft.prepTime || p.prepTime;
     draft.cookTime = draft.cookTime || p.cookTime;
-    if (!draft.ingredients.length) draft.ingredients = p.ingredients;
+    if (!draft.ingredients.length) { draft.ingredients = p.ingredients; draft.rawIngredients = p.rawIngredients; }
     if (!draft.steps.length) draft.steps = p.steps;
   }
   if (!draft.category || draft.category === 'plat') draft.category = guessCategory(draft.title) || 'plat';

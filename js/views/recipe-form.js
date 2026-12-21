@@ -3,6 +3,7 @@ import { CATEGORIES, DIETS } from '../data.js';
 import { state, getRecipe, saveRecipe } from '../store.js';
 import { parseIngredient, ingredientToText, suggestTags } from '../ingredients.js';
 import { estimateKcal } from '../nutrition.js';
+import { isEnglish, translateRecipe } from '../translate.js';
 import { esc, $, $$, toast, emptyState, goBack } from '../ui.js';
 
 function resizeImage(file, max = 900) {
@@ -45,7 +46,10 @@ export function render(el, params, query) {
   el.innerHTML = `
     <form class="form" id="rform" autocomplete="off">
       ${isDraft ? `<div class="notice ok">✨ Recette importée${r.video ? ` depuis ${esc(r.video)}` : ''} : vérifie et complète avant d’enregistrer.${
-    !r.ingredients?.length ? '<br><b>Aucun ingrédient trouvé.</b> Copie la description de la vidéo ou la liste d’ingrédients et colle-la ci-dessous.' : ''}</div>` : ''}
+    !r.ingredients?.length ? '<br><b>Aucun ingrédient trouvé.</b> Copie la description de la vidéo ou la liste d’ingrédients et colle-la ci-dessous.' : ''}${
+    r.translated ? '<br>🌍 Traduite de l’anglais (mesures américaines converties en grammes, ml et °C).' : ''}</div>` : ''}
+      <div class="notice translate-bar hidden" id="translate-bar">🌍 Cette recette semble être en anglais.
+        <button type="button" class="btn small primary" id="translate">Traduire en français</button></div>
 
       <label class="field"><span>Nom de la recette *</span>
         <input name="title" required value="${esc(r.title)}" placeholder="Ex. Lasagnes de mamie"></label>
@@ -134,6 +138,35 @@ export function render(el, params, query) {
     $$('#tags [data-tag]', el).forEach((b) => b.classList.toggle('on', tags.has(b.dataset.tag)));
     toast('Régimes mis à jour : vérifie-les 👀');
   });
+  // Traduction manuelle (recette en anglais tapée ou collée)
+  const lines = (v) => v.split('\n').map((l) => l.trim()).filter(Boolean);
+  const checkEnglish = () => {
+    const en = isEnglish([form.title.value, form.ingredients.value, form.steps.value].join('\n'));
+    $('#translate-bar', el).classList.toggle('hidden', !en);
+  };
+  ['title', 'ingredients', 'steps'].forEach((n) => form[n].addEventListener('change', checkEnglish));
+  checkEnglish();
+  $('#translate', el).addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Traduction…';
+    try {
+      const t = await translateRecipe({ title: form.title.value.trim(), ingredientLines: lines(form.ingredients.value), steps: lines(form.steps.value) });
+      form.title.value = t.title;
+      form.ingredients.value = t.ingredients.map((i) => ingredientToText(i)).join('\n');
+      form.steps.value = t.steps.join('\n');
+      updateKcalPlaceholder();
+      $('#translate-bar', el).classList.add('hidden');
+      toast('🌍 Traduit en français : vérifie les quantités');
+    } catch (err) {
+      console.warn(err);
+      toast('Traduction impossible (pas de connexion ?)');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Traduire en français';
+    }
+  });
+
   $('#paste-go', el).addEventListener('click', async () => {
     const { parseRecipeText } = await import('../importer.js');
     const p = parseRecipeText($('#paste', el).value);
@@ -142,6 +175,7 @@ export function render(el, params, query) {
     if (p.title && !form.title.value) form.title.value = p.title;
     if (p.servings && !form.servings.value) form.servings.value = p.servings;
     updateKcalPlaceholder();
+    checkEnglish();
     toast(`${p.ingredients.length} ingrédient(s) et ${p.steps.length} étape(s) détectés`);
     $('.paste-help', el).open = false;
   });

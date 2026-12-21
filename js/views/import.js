@@ -1,11 +1,25 @@
 // Page d'import : lien (Marmiton, blog…), vidéo (Instagram, TikTok, YouTube) ou texte collé.
 import { state } from '../store.js';
-import { buildDraft, fetchRecipeFromUrl, fromJsonLd, videoInfo, firstUrl, bookmarkletCode } from '../importer.js';
+import { buildDraft, fetchRecipeFromUrl, fromJsonLd, videoInfo, firstUrl, bookmarkletCode, draftIsEnglish, translateDraft } from '../importer.js';
 import { esc, $, toast } from '../ui.js';
 
 const isIosSafariTab = () => navigator.standalone === false; // iPhone/iPad, hors appli installée
 
-function goToDraft(draft) {
+// Ouvre le brouillon ; s'il est en anglais, il est d'abord traduit en français.
+async function goToDraft(draft, onStatus) {
+  const hash = location.hash;
+  if (state.settings.autoTranslate !== false && draftIsEnglish(draft)) {
+    onStatus?.('<span class="spinner"></span> 🌍 Recette en anglais détectée, traduction en français…');
+    try {
+      draft = await translateDraft(draft);
+    } catch (e) {
+      console.warn(e);
+      toast('Traduction impossible pour le moment : recette gardée en anglais');
+    }
+    onStatus?.('');
+    if (location.hash !== hash) return; // on a quitté la page entre-temps
+  }
+  delete draft.rawIngredients;
   state.draft = draft;
   location.hash = '#/nouvelle?draft=1';
 }
@@ -34,7 +48,8 @@ export function render(el, params, query) {
         $('#here', el).addEventListener('click', (e) => { e.preventDefault(); goToDraft(buildDraft({ data: fromJsonLd(data, data.url) })); });
         return { title: 'Importer', back: true };
       }
-      goToDraft(buildDraft({ data: fromJsonLd(data, data.url) }));
+      el.innerHTML = '<div id="status" class="status"></div>';
+      goToDraft(buildDraft({ data: fromJsonLd(data, data.url) }), (html) => { $('#status', el).innerHTML = html; });
       return { title: 'Importer', back: true };
     }
   }
@@ -102,7 +117,7 @@ export function render(el, params, query) {
     if (codeMatch) {
       try {
         const data = JSON.parse(codeMatch[1]);
-        return goToDraft(buildDraft({ data: fromJsonLd(data, data.url) }));
+        return goToDraft(buildDraft({ data: fromJsonLd(data, data.url) }), status);
       } catch { /* on continue avec le texte brut */ }
     }
     if (!url) url = firstUrl(text) || '';
@@ -113,7 +128,7 @@ export function render(el, params, query) {
     const video = videoInfo(url);
     if (!url || video) {
       if (video && !text.trim()) toast(`Vidéo ${video.platform} ajoutée : complète les ingrédients`);
-      return goToDraft(buildDraft({ url, text }));
+      return goToDraft(buildDraft({ url, text }), status);
     }
     $('#go', el).disabled = true;
     status('<span class="spinner"></span> Récupération de la recette…');
@@ -121,13 +136,13 @@ export function render(el, params, query) {
       const data = await fetchRecipeFromUrl(url);
       status('');
       if (data.partial) toast('Recette partiellement récupérée : complète les ingrédients');
-      goToDraft(buildDraft({ url, text, data }));
+      await goToDraft(buildDraft({ url, text, data }), status);
     } catch (e) {
       console.warn(e);
       status(`😕 Impossible de lire ce lien automatiquement (site protégé ou hors connexion).<br>
         Ouvre la recette, copie son texte et colle-le dans le champ ci-dessus, ou utilise le favori « Importer recette ».
         <div class="row"><button class="btn small" id="anyway">Continuer quand même avec ce lien</button></div>`, 'error');
-      $('#anyway', el)?.addEventListener('click', () => goToDraft(buildDraft({ url, text })));
+      $('#anyway', el)?.addEventListener('click', () => goToDraft(buildDraft({ url, text }), status));
     } finally {
       $('#go', el).disabled = false;
     }

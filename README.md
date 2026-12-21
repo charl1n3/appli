@@ -35,6 +35,9 @@ Un carnet commun à plusieurs téléphones (par exemple toi et ta famille) :
 - **Texte collé** (message, notes…) : l'appli repère les ingrédients et les étapes.
 - **Partager depuis une autre appli** (Android, appli installée) : bouton Partager d'Instagram ou de Chrome → « Mes recettes ».
 - **Favori « Importer recette »** : un favori spécial qui récupère la recette de la page ouverte (explications dans l'appli, page Importer).
+- **Recette en anglais** : elle est traduite automatiquement en français à l'import, et les mesures américaines sont converties (cups → g ou ml, oz et lb → g, °F → °C, inches → cm). Pour une recette en anglais tapée ou collée à la main, un bouton « Traduire en français » apparaît dans le formulaire. Réglage pour désactiver la traduction : Réglages → Recettes en anglais.
+
+> La traduction utilise le traducteur intégré au navigateur s'il est disponible, sinon le service gratuit Google Traduction (puis MyMemory en secours) : le texte de la recette leur est envoyé. Sans connexion, la recette reste en anglais et le bouton « Traduire en français » permet de réessayer plus tard.
 
 > Pour lire les sites de recettes, l'appli passe par un relais public gratuit (allorigins.win, puis corsproxy.io), parce qu'une page web n'a pas le droit de lire directement un autre site. Seule l'adresse de la recette est envoyée. Si ces relais ne répondent pas, tu peux créer ton propre relais (voir plus bas), utiliser le favori ou coller le texte.
 
@@ -105,6 +108,7 @@ js/data.js              catégories, régimes et recettes d'idées
 js/ingredients.js       lecture des quantités, ajustement des portions, rayons
 js/nutrition.js         estimation des calories
 js/importer.js          import par lien, vidéo ou texte
+js/translate.js         traduction anglais → français et conversion des mesures
 js/shopping.js          liste de courses
 js/config.js            configuration Firebase du carnet partagé
 js/carnet.js            synchronisation du carnet partagé (API REST de Firestore)
