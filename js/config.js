@@ -5,3 +5,9 @@ export const FIREBASE = {
   projectId: 'mes-recettes-8461f',
   apiKey: '',
 };
+
+// Relais Cloudflare (worker/relais-cloudflare.js) : lecture des vidéos par l'IA Gemini et import par lien.
+// Son adresse n'est pas secrète : la clé Gemini reste cachée dans le worker. Voir le README, section « Lire les vidéos ».
+export const RELAIS = {
+  url: '',
+};

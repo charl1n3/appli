@@ -1,6 +1,7 @@
 // Page d'import : lien (Marmiton, blog…), vidéo (Instagram, TikTok, YouTube) ou texte collé.
 import { state } from '../store.js';
-import { buildDraft, fetchRecipeFromUrl, fromJsonLd, videoInfo, firstUrl, bookmarkletCode, draftIsEnglish, translateDraft } from '../importer.js';
+import { buildDraft, fetchRecipeFromUrl, fromJsonLd, videoInfo, firstUrl, bookmarkletCode, draftIsEnglish, translateDraft,
+  parseRecipeText, videoAiAvailable, fetchVideoRecipe } from '../importer.js';
 import { esc, $, toast } from '../ui.js';
 
 const isIosSafariTab = () => navigator.standalone === false; // iPhone/iPad, hors appli installée
@@ -66,7 +67,7 @@ export function render(el, params, query) {
         <input id="url" type="url" inputmode="url" placeholder="https://www.marmiton.org/recettes/…" value="${esc(prefillUrl)}"></label>
       <div id="url-hint" class="small muted"></div>
 
-      <label class="field"><span>📋 Texte de la recette <small>(facultatif pour un site, conseillé pour une vidéo)</small></span>
+      <label class="field"><span>📋 Texte de la recette <small>(${videoAiAvailable('https://www.instagram.com/reel/x/') ? 'facultatif' : 'facultatif pour un site, conseillé pour une vidéo'})</small></span>
         <textarea id="text" rows="${textMode ? 10 : 5}" placeholder="Colle ici la description de la vidéo Insta/TikTok, une liste d’ingrédients, un message…">${esc(prefillText)}</textarea></label>
 
       <button class="btn primary big" id="go">✨ Importer</button>
@@ -76,7 +77,9 @@ export function render(el, params, query) {
         <summary>💡 Comment ça marche ?</summary>
         <ul>
           <li><b>Sites de recettes</b> (Marmiton, 750g, Cuisine AZ, CuisineActuelle, la plupart des blogs) : colle le lien, le titre, les ingrédients, les étapes, les temps et la photo sont récupérés automatiquement.</li>
-          <li><b>Instagram, TikTok, YouTube</b> : une vidéo ne contient pas la recette « en texte ». Colle le lien <i>et</i> la description de la vidéo (ouvre la publication → copie le texte sous la vidéo). Les ingrédients sont détectés, et la vidéo reste visible dans la fiche.</li>
+          <li><b>Instagram, TikTok, YouTube</b> : ${videoAiAvailable('https://www.instagram.com/reel/x/')
+    ? 'colle simplement le lien : l’IA regarde la vidéo (ce qui est dit et écrit à l’écran) et rédige la recette en français. Pour TikTok, seule la description est lue.'
+    : 'une vidéo ne contient pas la recette « en texte ». Colle le lien <i>et</i> la description de la vidéo (ouvre la publication → copie le texte sous la vidéo). Les ingrédients sont détectés, et la vidéo reste visible dans la fiche.'}</li>
           <li><b>Depuis l’appli Instagram ou Marmiton sur Android</b> : bouton Partager → « Mes recettes » (une fois l’appli installée).</li>
           <li>Si un site refuse l’import par lien, utilise le favori ci-dessous ou colle simplement le texte de la recette.</li>
         </ul>
@@ -102,7 +105,9 @@ export function render(el, params, query) {
   const urlInput = $('#url', el);
   const hint = () => {
     const v = videoInfo(urlInput.value.trim());
-    $('#url-hint', el).innerHTML = v ? `🎬 Vidéo ${esc(v.platform)} : pense à coller la description dans le champ texte pour récupérer les ingrédients.` : '';
+    $('#url-hint', el).innerHTML = !v ? ''
+      : videoAiAvailable(urlInput.value.trim()) ? `🤖 Vidéo ${esc(v.platform)} : l’IA va lire la recette dans la vidéo.`
+        : `🎬 Vidéo ${esc(v.platform)} : pense à coller la description dans le champ texte pour récupérer les ingrédients.`;
   };
   urlInput.addEventListener('input', hint);
   hint();
@@ -126,6 +131,24 @@ export function render(el, params, query) {
     if (url && text.includes(url)) text = text.replace(url, '');
 
     const video = videoInfo(url);
+    // Vidéo sans recette lisible dans le texte : on la fait regarder par l'IA
+    if (video && videoAiAvailable(url) && !parseRecipeText(text).ingredients.length) {
+      $('#go', el).disabled = true;
+      status('<span class="spinner"></span> 🤖 L’IA regarde la vidéo pour trouver la recette… (jusqu’à 1 minute)');
+      try {
+        const data = await fetchVideoRecipe(url, text);
+        status('');
+        return await goToDraft(buildDraft({ url, data }), status);
+      } catch (e) {
+        console.warn(e);
+        status(`😕 ${esc(e.message)}<br>Tu peux coller la description de la vidéo dans le champ texte, ou continuer et remplir la recette toi-même.
+          <div class="row"><button class="btn small" id="anyway">Continuer quand même</button></div>`, 'error');
+        $('#anyway', el)?.addEventListener('click', () => goToDraft(buildDraft({ url, text }), status));
+        return;
+      } finally {
+        $('#go', el).disabled = false;
+      }
+    }
     if (!url || video) {
       if (video && !text.trim()) toast(`Vidéo ${video.platform} ajoutée : complète les ingrédients`);
       return goToDraft(buildDraft({ url, text }), status);

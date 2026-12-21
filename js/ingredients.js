@@ -174,7 +174,8 @@ export function formatIngredient(ing, factor = 1) {
   }
   if (ing.unit && name) {
     if (!/^[A-ZÀ-Ý]{2}/.test(name)) name = name.charAt(0).toLowerCase() + name.slice(1);
-    const elide = /^[aeiouyhéèêâîôûœ]/i.test(name);
+    // « d'huile » mais « de yaourt », « de haricots » (h aspiré)
+    const elide = /^[aeiouhéèêâîôûœ]/i.test(name) && !/^(?:haricot|hareng|homard|hachis|haddock|houmous|hot)/i.test(name);
     name = (elide ? "d'" : 'de ') + name;
   }
   return { qty, name };

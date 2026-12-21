@@ -31,7 +31,7 @@ Un carnet commun à plusieurs téléphones (par exemple toi et ta famille) :
 ## Importer une recette
 
 - **Lien d'un site de recettes** (Marmiton, 750g, Cuisine AZ, la plupart des blogs) : colle le lien. Titre, ingrédients, étapes, temps et photo sont récupérés.
-- **Vidéo Instagram, TikTok ou YouTube** : colle le lien **et** la description de la vidéo (le texte sous la vidéo). Les ingrédients et les étapes sont détectés dans le texte, et la vidéo reste visible dans la fiche.
+- **Vidéo Instagram, TikTok ou YouTube** : avec le relais Cloudflare (voir « Lire les vidéos avec l'IA »), colle simplement le lien : l'IA Gemini regarde la vidéo (ce qui est dit et écrit à l'écran) et rédige la recette en français. Sans relais, colle le lien **et** la description de la vidéo : les ingrédients et les étapes sont détectés dans le texte. Dans les deux cas, la vidéo reste visible dans la fiche.
 - **Texte collé** (message, notes…) : l'appli repère les ingrédients et les étapes.
 - **Partager depuis une autre appli** (Android, appli installée) : bouton Partager d'Instagram ou de Chrome → « Mes recettes ».
 - **Favori « Importer recette »** : un favori spécial qui récupère la recette de la page ouverte (explications dans l'appli, page Importer).
@@ -87,13 +87,32 @@ python3 -m http.server 8000
 
 Puis ouvre http://localhost:8000. Le mode hors connexion et l'installation demandent HTTPS ou `localhost`.
 
-## Relais personnel (facultatif)
+## Lire les vidéos avec l'IA (Cloudflare + Gemini, gratuit)
 
-Si les relais publics ne marchent plus, crée le tien en 5 minutes, gratuitement :
+Beaucoup de reels n'ont pas la recette dans leur description : elle n'est que dans la vidéo. Un petit relais gratuit sur Cloudflare récupère la vidéo et la fait « regarder » par Gemini, l'IA de Google, qui rédige la recette en français. La clé Gemini reste cachée dans le relais : elle n'apparaît jamais dans l'appli ni dans ce dépôt.
 
-1. Crée un compte sur [Cloudflare](https://dash.cloudflare.com) → **Workers & Pages → Create → Worker**.
-2. Remplace le code par celui de [`worker/relais-cloudflare.js`](worker/relais-cloudflare.js), puis **Deploy**.
-3. Copie l'adresse du worker (`https://xxx.workers.dev`) dans l'appli : **Réglages → Mon relais personnel**.
+**1. Créer une clé Gemini (2 min)**
+1. Va sur [aistudio.google.com/apikey](https://aistudio.google.com/apikey) et connecte-toi avec ton compte Google.
+2. **Create API key** (accepte les conditions si on te les demande), puis copie la clé (elle commence par `AIza…`).
+3. N'active pas la facturation : la clé reste gratuite (avec une limite de quelques dizaines de vidéos par jour, largement suffisante).
+
+**2. Créer le relais sur Cloudflare (5 min)**
+1. Crée un compte gratuit sur [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
+2. Menu **Compute (Workers) → Workers & Pages → Create → Start with Hello World!** (ou « Create Worker »), donne-lui le nom `mes-recettes-relais`, puis **Deploy**.
+3. **Edit code** : efface tout, colle le contenu de [`worker/relais-cloudflare.js`](worker/relais-cloudflare.js), puis **Deploy**.
+4. Retourne sur la page du worker → **Settings → Variables and Secrets → Add** :
+   - Type **Secret**, nom `GEMINI_API_KEY`, valeur : ta clé Gemini ;
+   - Type **Text**, nom `ALLOWED_ORIGINS`, valeur : `https://charl1n3.github.io` (l'adresse de l'appli, sans `/appli/`).
+   Clique **Deploy** pour enregistrer.
+5. Note l'adresse du worker, du type `https://mes-recettes-relais.ton-compte.workers.dev`.
+
+**3. Brancher l'appli**
+- Mets cette adresse dans [`js/config.js`](js/config.js) (`RELAIS.url`) : tous les téléphones (le tien, celui de ta mère) l'utiliseront automatiquement ;
+- ou colle-la seulement sur un téléphone : **Réglages → Mon relais Cloudflare**, puis **Tester le relais**.
+
+> La version gratuite de Gemini peut utiliser les contenus envoyés pour améliorer les services de Google : pour des vidéos publiques de recettes, ce n'est pas gênant. Les vidéos envoyées sont supprimées de Gemini juste après l'analyse. Pour TikTok, qui ne laisse pas télécharger ses vidéos, seule la description est lue.
+
+Le même relais sert aussi à lire les sites de recettes quand les relais publics ne répondent pas.
 
 ## Organisation du code
 
@@ -110,11 +129,11 @@ js/nutrition.js         estimation des calories
 js/importer.js          import par lien, vidéo ou texte
 js/translate.js         traduction anglais → français et conversion des mesures
 js/shopping.js          liste de courses
-js/config.js            configuration Firebase du carnet partagé
+js/config.js            configuration Firebase du carnet partagé et adresse du relais
 js/carnet.js            synchronisation du carnet partagé (API REST de Firestore)
 js/views/*.js           une page par fichier
 firebase/               règles de sécurité Firestore
-worker/                 relais facultatif pour l'import par lien
+worker/                 relais Cloudflare : lecture des vidéos par l'IA et import par lien
 ```
 
 Quand tu modifies des fichiers, change la `VERSION` dans `sw.js` pour que les téléphones récupèrent la nouvelle version (elle s'affiche au lancement suivant).

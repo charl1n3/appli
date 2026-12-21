@@ -4,6 +4,7 @@ import { state, getRecipe, saveRecipe } from '../store.js';
 import { parseIngredient, ingredientToText, suggestTags } from '../ingredients.js';
 import { estimateKcal } from '../nutrition.js';
 import { isEnglish, translateRecipe } from '../translate.js';
+import { videoAiAvailable, fetchVideoRecipe } from '../importer.js';
 import { esc, $, $$, toast, emptyState, goBack } from '../ui.js';
 
 function resizeImage(file, max = 900) {
@@ -47,7 +48,10 @@ export function render(el, params, query) {
     <form class="form" id="rform" autocomplete="off">
       ${isDraft ? `<div class="notice ok">✨ Recette importée${r.video ? ` depuis ${esc(r.video)}` : ''} : vérifie et complète avant d’enregistrer.${
     !r.ingredients?.length ? '<br><b>Aucun ingrédient trouvé.</b> Copie la description de la vidéo ou la liste d’ingrédients et colle-la ci-dessous.' : ''}${
-    r.translated ? '<br>🌍 Traduite de l’anglais (mesures américaines converties en grammes, ml et °C).' : ''}</div>` : ''}
+    r.translated ? '<br>🌍 Traduite de l’anglais (mesures américaines converties en grammes, ml et °C).' : ''}${
+    r.ai ? '<br>🤖 Recette rédigée par l’IA d’après la vidéo : relis bien les quantités.' : ''}</div>` : ''}
+      ${videoAiAvailable(r.sourceUrl) && !r.ingredients?.length ? `<div class="notice translate-bar" id="ai-bar">🤖 La recette est dans la vidéo ?
+        <button type="button" class="btn small primary" id="ai-read">Lire la vidéo avec l’IA</button></div>` : ''}
       <div class="notice translate-bar hidden" id="translate-bar">🌍 Cette recette semble être en anglais.
         <button type="button" class="btn small primary" id="translate">Traduire en français</button></div>
 
@@ -164,6 +168,36 @@ export function render(el, params, query) {
     } finally {
       btn.disabled = false;
       btn.textContent = 'Traduire en français';
+    }
+  });
+
+  // Lecture de la vidéo par l'IA (relais Cloudflare + Gemini)
+  $('#ai-read', el)?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> L’IA regarde la vidéo…';
+    try {
+      const d = await fetchVideoRecipe(form.sourceUrl.value.trim() || r.sourceUrl);
+      if (d.title && !form.title.value.trim()) form.title.value = d.title;
+      if (d.servings) form.servings.value = d.servings;
+      if (d.prepTime && !form.prepTime.value) form.prepTime.value = d.prepTime;
+      if (d.cookTime && !form.cookTime.value) form.cookTime.value = d.cookTime;
+      form.ingredients.value = d.ingredients.map((i) => ingredientToText(i)).join('\n');
+      form.steps.value = d.steps.join('\n');
+      form.notes.value = [form.notes.value.trim(), d.notes].filter(Boolean).join('\n');
+      if (d.category) $(`#cat [data-cat="${d.category}"]`, el)?.click();
+      if (d.image && !image) {
+        image = d.image;
+        $('#photo-preview', el).innerHTML = `<img src="${esc(image)}" alt="">`;
+        $('#photo-del', el).classList.remove('hidden');
+      }
+      updateKcalPlaceholder();
+      $('#ai-bar', el).remove();
+      toast('🤖 Recette trouvée : vérifie les quantités');
+    } catch (err) {
+      toast('😕 ' + err.message);
+      btn.disabled = false;
+      btn.textContent = 'Lire la vidéo avec l’IA';
     }
   });
 

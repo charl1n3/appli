@@ -1,5 +1,7 @@
 // Page « Réglages » : préférences, sauvegarde des données, installation.
 import { state, save, exportData, importData } from '../store.js';
+import { RELAIS } from '../config.js';
+import { relayBase } from '../importer.js';
 import { esc, $, toast, dietChips, stepper, bindStepper, confirmModal } from '../ui.js';
 
 export function render(el) {
@@ -42,8 +44,10 @@ export function render(el) {
       <h3>🔗 Import par lien</h3>
       <label class="switch"><input type="checkbox" id="public-proxy" ${s.publicProxy !== false ? 'checked' : ''}> <span>Utiliser un relais public pour lire les sites de recettes</span></label>
       <p class="small muted">Les sites comme Marmiton ne peuvent pas être lus directement depuis une page web. L’appli passe donc par un relais gratuit (allorigins.win, corsproxy.io) : seule l’adresse de la recette lui est envoyée.</p>
-      <label class="field"><span>Mon relais personnel <small>(facultatif, voir README)</small></span>
-        <input id="proxy" type="url" inputmode="url" placeholder="https://mon-relais.workers.dev" value="${esc(s.proxy || '')}"></label>
+      <label class="field"><span>Mon relais Cloudflare <small>(lecture des vidéos par l’IA, voir README)</small></span>
+        <input id="proxy" type="url" inputmode="url" placeholder="${esc(RELAIS.url || 'https://mon-relais.workers.dev')}" value="${esc(s.proxy || '')}"></label>
+      <div class="row"><button class="btn small" id="relay-test">🤖 Tester le relais</button> <span class="small muted" id="relay-state">${
+    relayBase() ? (s.proxy ? 'Relais personnel réglé.' : 'Relais de l’appli réglé.') : 'Aucun relais : les vidéos ne sont pas lues par l’IA.'}</span></div>
     </section>
 
     <section class="block">
@@ -73,6 +77,16 @@ export function render(el) {
   $('#auto-translate', el).addEventListener('change', (e) => { s.autoTranslate = e.target.checked; save('settings'); });
   $('#public-proxy', el).addEventListener('change', (e) => { s.publicProxy = e.target.checked; save('settings'); });
   $('#proxy', el).addEventListener('change', (e) => { s.proxy = e.target.value.trim(); save('settings'); toast('Enregistré'); });
+  $('#relay-test', el).addEventListener('click', async () => {
+    const out = $('#relay-state', el);
+    if (!relayBase()) { out.textContent = 'Aucun relais réglé.'; return; }
+    out.textContent = 'Test…';
+    try {
+      const res = await fetch(relayBase() + '/ping');
+      const d = await res.json();
+      out.textContent = !res.ok ? `❌ ${d.error || res.status}` : d.ia ? '✅ Relais OK, IA prête' : '⚠️ Relais OK, mais la clé Gemini n’est pas réglée';
+    } catch { out.textContent = '❌ Relais injoignable (adresse incorrecte ou pas de connexion)'; }
+  });
 
   $('#export', el).addEventListener('click', async () => {
     const json = JSON.stringify(exportData(), null, 1);

@@ -2,6 +2,7 @@
 import { parseIngredient, looksLikeIngredient, suggestTags } from './ingredients.js';
 import { state } from './store.js';
 import { isEnglish, translateRecipe } from './translate.js';
+import { RELAIS } from './config.js';
 
 // ---------- Vidéos ----------
 export function videoInfo(url) {
@@ -167,9 +168,12 @@ export function parseHtml(html, url) {
 // ---------- Récupération d'une page web ----------
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
+/** Adresse du relais Cloudflare : celle des réglages, sinon celle de js/config.js. */
+export const relayBase = () => ((state.settings.proxy || '').trim() || (RELAIS.url || '').trim()).replace(/\/+$/, '');
+
 function proxyUrls(url) {
   const list = [];
-  const own = (state.settings.proxy || '').trim();
+  const own = relayBase();
   if (own) list.push(own.includes('{url}') ? own.replace('{url}', encodeURIComponent(url)) : `${own}${own.includes('?') ? '&' : '?'}url=${encodeURIComponent(url)}`);
   if (state.settings.publicProxy !== false) {
     list.push(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
@@ -197,6 +201,45 @@ export async function fetchRecipeFromUrl(url) {
   if (lastError?.draft) return lastError.draft;
   throw lastError || new Error('Échec');
 }
+
+// ---------- Lecture d'une vidéo par l'IA (relais Cloudflare + Gemini) ----------
+export const AI_PLATFORMS = ['Instagram', 'YouTube', 'TikTok'];
+export const videoAiAvailable = (url) => !!relayBase() && AI_PLATFORMS.includes(videoInfo(url)?.platform);
+
+/** Demande au relais de faire lire la vidéo par Gemini. Renvoie des données de brouillon. */
+export async function fetchVideoRecipe(url, text = '') {
+  const base = relayBase();
+  if (!base) throw new Error('Relais non configuré');
+  let res;
+  try {
+    res = await withTimeout(fetch(`${base}/video`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, text }),
+    }), 150000);
+  } catch (e) {
+    throw new Error(e.message === 'timeout' ? 'L’IA met trop de temps à répondre.' : 'Pas de connexion avec le relais.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.error) throw new Error(data.error || `Erreur du relais (${res.status})`);
+  const rawIngredients = (data.ingredients || []).map((s) => String(s).trim()).filter(Boolean);
+  const note = data.usedVideo ? '🤖 Recette lue dans la vidéo par l’IA : vérifie les quantités.' : '🤖 Recette mise en forme par l’IA à partir de la description.';
+  return {
+    title: data.title || '',
+    category: CATEGORY_IDS.includes(data.category) ? data.category : '',
+    servings: data.servings || null,
+    prepTime: data.prepTime || null,
+    cookTime: data.cookTime || null,
+    ingredients: rawIngredients.map(parseIngredient).filter(Boolean),
+    rawIngredients,
+    steps: (data.steps || []).map((s) => String(s).trim()).filter(Boolean),
+    image: data.image || '',
+    sourceUrl: url,
+    notes: [data.notes, note].filter(Boolean).join('\n'),
+    ai: true,
+  };
+}
+const CATEGORY_IDS = ['petitdej', 'entree', 'plat', 'dessert', 'gouter'];
 
 // ---------- Traduction des recettes en anglais ----------
 /** La recette du brouillon est-elle en anglais ? */
@@ -233,7 +276,7 @@ export function buildDraft({ url = '', text = '', data = null } = {}) {
     if (!draft.ingredients.length) { draft.ingredients = p.ingredients; draft.rawIngredients = p.rawIngredients; }
     if (!draft.steps.length) draft.steps = p.steps;
   }
-  if (!draft.category || draft.category === 'plat') draft.category = guessCategory(draft.title) || 'plat';
+  if (!draft.category || (draft.category === 'plat' && !draft.ai)) draft.category = guessCategory(draft.title) || 'plat';
   draft.servings = draft.servings || state.settings.persons || 4;
   draft.tags = draft.ingredients.length ? suggestTags(draft.ingredients) : [];
   draft.tagsSuggested = draft.ingredients.length > 0;
