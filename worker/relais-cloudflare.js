@@ -14,6 +14,7 @@
 //                               les autres sites ne peuvent pas utiliser ton relais.
 //  - GEMINI_MODEL    (Text, facultatif) : modèle Gemini à utiliser (par défaut gemini-flash-latest).
 
+const VERSION = 3; // l'appli vérifie ce numéro pour savoir si le relais est à jour
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 const API = 'https://generativelanguage.googleapis.com';
 const MAX_VIDEO = 60 * 1024 * 1024; // 60 Mo
@@ -54,7 +55,8 @@ export default {
         if (!form) throw new HttpError(400, 'Photos manquantes');
         return json(await photoRecipe(form.getAll('image').filter((f) => typeof f === 'object'), String(form.get('text') || ''), env, ctx));
       }
-      if (path.endsWith('/ping')) return json({ ok: true, ia: !!env.GEMINI_API_KEY });
+      if (path.endsWith('/ping')) return json({ ok: true, ia: !!env.GEMINI_API_KEY, version: VERSION });
+      if (request.method === 'POST') throw new HttpError(404, 'Route inconnue : le relais n’est peut-être pas à jour.');
       return await relayPage(request, cors);
     } catch (e) {
       return json({ error: e.message || 'Erreur du relais' }, e.status || 500);

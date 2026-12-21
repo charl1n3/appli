@@ -1,7 +1,7 @@
 // Page « Réglages » : préférences, sauvegarde des données, installation.
 import { state, save, exportData, importData } from '../store.js';
 import { RELAIS } from '../config.js';
-import { relayBase } from '../importer.js';
+import { relayBase, RELAY_VERSION } from '../importer.js';
 import { esc, $, toast, dietChips, stepper, bindStepper, confirmModal } from '../ui.js';
 
 export function render(el) {
@@ -84,7 +84,10 @@ export function render(el) {
     try {
       const res = await fetch(relayBase() + '/ping');
       const d = await res.json();
-      out.textContent = !res.ok ? `❌ ${d.error || res.status}` : d.ia ? '✅ Relais OK, IA prête' : '⚠️ Relais OK, mais la clé Gemini n’est pas réglée';
+      out.textContent = !res.ok ? `❌ ${d.error || res.status}`
+        : !d.ia ? '⚠️ Relais OK, mais la clé Gemini n’est pas réglée'
+          : (d.version || 0) < RELAY_VERSION ? '⚠️ Relais à mettre à jour : recolle le code de worker/relais-cloudflare.js sur Cloudflare'
+            : '✅ Relais OK, IA prête (vidéos et photos)';
     } catch { out.textContent = '❌ Relais injoignable (adresse incorrecte ou pas de connexion)'; }
   });
 

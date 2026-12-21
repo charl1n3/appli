@@ -168,6 +168,13 @@ export function parseHtml(html, url) {
 // ---------- Récupération d'une page web ----------
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
+/** Version minimale du relais (worker/relais-cloudflare.js) dont l'appli a besoin. */
+export const RELAY_VERSION = 3;
+const OUTDATED = 'Ton relais Cloudflare n’est pas à jour : recolle le code de worker/relais-cloudflare.js sur Cloudflare (Edit code → Deploy).';
+// Message d'erreur renvoyé par le relais (un ancien relais ne connaît pas toutes les routes)
+const relayError = (data, res) => (/url= manquant|Route inconnue/.test(data.error || '') || (res.status === 404 && !data.error)
+  ? OUTDATED : data.error || `Erreur du relais (${res.status})`);
+
 /** Adresse du relais Cloudflare : celle des réglages, sinon celle de js/config.js. */
 export const relayBase = () => ((state.settings.proxy || '').trim() || (RELAIS.url || '').trim()).replace(/\/+$/, '');
 
@@ -221,7 +228,7 @@ export async function fetchVideoRecipe(url, text = '') {
     throw new Error(e.message === 'timeout' ? 'L’IA met trop de temps à répondre.' : 'Pas de connexion avec le relais.');
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.error) throw new Error(data.error || `Erreur du relais (${res.status})`);
+  if (!res.ok || data.error) throw new Error(relayError(data, res));
   return aiToDraft(data, url, data.usedVideo ? '🤖 Recette lue dans la vidéo par l’IA : vérifie les quantités.' : '🤖 Recette mise en forme par l’IA à partir de la description.');
 }
 
@@ -258,7 +265,7 @@ export async function fetchPhotoRecipe(files, text = '') {
     throw new Error(e.message === 'timeout' ? 'L’IA met trop de temps à répondre.' : 'Pas de connexion avec le relais.');
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.error) throw new Error(data.error || `Erreur du relais (${res.status})`);
+  if (!res.ok || data.error) throw new Error(relayError(data, res));
   return aiToDraft(data, '', '📷 Recette lue sur une photo par l’IA : vérifie les quantités.');
 }
 
