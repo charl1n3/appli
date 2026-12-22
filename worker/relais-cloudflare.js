@@ -14,7 +14,7 @@
 //                               les autres sites ne peuvent pas utiliser ton relais.
 //  - GEMINI_MODEL    (Text, facultatif) : modèle Gemini à utiliser (par défaut gemini-flash-latest).
 
-const VERSION = 3; // l'appli vérifie ce numéro pour savoir si le relais est à jour
+const VERSION = 4; // l'appli vérifie ce numéro pour savoir si le relais est à jour
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 const API = 'https://generativelanguage.googleapis.com';
 const MAX_VIDEO = 60 * 1024 * 1024; // 60 Mo
@@ -56,6 +56,7 @@ export default {
         return json(await photoRecipe(form.getAll('image').filter((f) => typeof f === 'object'), String(form.get('text') || ''), env, ctx));
       }
       if (path.endsWith('/ping')) return json({ ok: true, ia: !!env.GEMINI_API_KEY, version: VERSION });
+      if (path.endsWith('/models') && env.GEMINI_API_KEY) return json({ models: await geminiModels(env) });
       if (request.method === 'POST') throw new HttpError(404, 'Route inconnue : le relais n’est peut-être pas à jour.');
       return await relayPage(request, cors);
     } catch (e) {
@@ -182,10 +183,44 @@ const SCHEMA = {
   required: ['isRecipe', 'title', 'category', 'servings', 'ingredients', 'steps'],
 };
 
+// Modèles Gemini disponibles pour la clé, du plus adapté au moins adapté (liste gardée quelques heures)
+let modelCache = null;
+async function geminiModels(env) {
+  const fixed = [env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(Boolean);
+  if (!modelCache || Date.now() - modelCache.at > 6 * 3600e3) {
+    try {
+      const res = await fetch(`${API}/v1beta/models?pageSize=1000`, { headers: { 'x-goog-api-key': env.GEMINI_API_KEY } });
+      const data = await res.json();
+      const names = (data.models || [])
+        .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map((m) => m.name.replace(/^models\//, ''))
+        .filter((n) => /flash/.test(n) && !/image|tts|audio|live|embed|thinking|robotics|computer|exp/.test(n));
+      const version = (n) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
+      // Versions stables d'abord (les plus récentes en tête), puis les « preview »
+      names.sort((a, b) => (/preview/.test(a) - /preview/.test(b)) || version(b) - version(a) || /lite/.test(a) - /lite/.test(b));
+      if (names.length) modelCache = { at: Date.now(), names };
+    } catch { /* on garde la liste fixe */ }
+  }
+  return [...new Set([...fixed, ...(modelCache?.names || ['gemini-2.5-flash', 'gemini-2.5-flash-lite'])])];
+}
+
+// Erreurs passagères chez Google : on essaie un autre modèle
+const BUSY = /high demand|overloaded|unavailable|try again later|internal error/i;
+
 async function askGemini(parts, env) {
-  const models = [...new Set([env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-2.5-flash'].filter(Boolean))];
-  let lastError;
-  for (const model of models) {
+  const all = await geminiModels(env);
+  const started = Date.now();
+  let busy = 0;
+  let quota = 0;
+  let lastError = new HttpError(502, 'Aucun modèle Gemini disponible');
+  // Jusqu'à 6 essais, sans dépasser environ 1 min 30
+  const tries = [...all.slice(0, 5), all[0]];
+  for (let k = 0; k < tries.length && Date.now() - started < 90000; k++) {
+    const model = tries[k];
+    if (k === tries.length - 1) {
+      if (!busy) break;
+      await new Promise((r) => setTimeout(r, 4000)); // dernier essai après une courte pause
+    }
     const res = await fetch(`${API}/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
@@ -196,14 +231,21 @@ async function askGemini(parts, env) {
     });
     const data = await res.json().catch(() => ({}));
     const msg = data.error?.message || '';
-    if (res.status === 404) { lastError = new HttpError(502, `Modèle Gemini ${model} introuvable`); continue; }
-    if (res.status === 429) throw new HttpError(429, 'Limite gratuite de Gemini atteinte : réessaie dans une minute.');
     if (/API key/i.test(msg)) throw new HttpError(500, 'La clé Gemini du relais n’est pas valide.');
-    if (!res.ok) throw new HttpError(502, 'Gemini : ' + (msg || res.status));
+    if (res.status === 404) { lastError = new HttpError(502, `Modèle Gemini ${model} introuvable`); continue; }
+    if (res.status === 429) { quota++; continue; } // limite propre à chaque modèle : on passe au suivant
+    if (res.status >= 500 || BUSY.test(msg)) { busy++; continue; }
+    if (!res.ok) { lastError = new HttpError(502, 'Gemini : ' + (msg || res.status)); continue; }
     const out = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
-    if (!out) throw new HttpError(502, 'Gemini n’a rien répondu' + (data.promptFeedback?.blockReason ? ` (${data.promptFeedback.blockReason})` : ''));
-    try { return JSON.parse(out); } catch { throw new HttpError(502, 'Réponse de Gemini illisible'); }
+    if (!out) {
+      if (data.promptFeedback?.blockReason) throw new HttpError(502, `Gemini a refusé de répondre (${data.promptFeedback.blockReason})`);
+      lastError = new HttpError(502, 'Gemini n’a rien répondu');
+      continue;
+    }
+    try { return { ...JSON.parse(out), model }; } catch { lastError = new HttpError(502, 'Réponse de Gemini illisible'); }
   }
+  if (busy) throw new HttpError(503, 'Gemini est surchargé en ce moment chez Google : réessaie dans quelques minutes.');
+  if (quota) throw new HttpError(429, 'Limite gratuite de Gemini atteinte pour aujourd’hui : réessaie plus tard.');
   throw lastError;
 }
 

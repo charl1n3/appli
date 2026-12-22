@@ -169,7 +169,7 @@ export function parseHtml(html, url) {
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
 /** Version minimale du relais (worker/relais-cloudflare.js) dont l'appli a besoin. */
-export const RELAY_VERSION = 3;
+export const RELAY_VERSION = 4;
 const OUTDATED = 'Ton relais Cloudflare n’est pas à jour : recolle le code de worker/relais-cloudflare.js sur Cloudflare (Edit code → Deploy).';
 // Message d'erreur renvoyé par le relais (un ancien relais ne connaît pas toutes les routes)
 const relayError = (data, res) => (/url= manquant|Route inconnue/.test(data.error || '') || (res.status === 404 && !data.error)
@@ -223,7 +223,7 @@ export async function fetchVideoRecipe(url, text = '') {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, text }),
-    }), 150000);
+    }), 170000);
   } catch (e) {
     throw new Error(e.message === 'timeout' ? 'L’IA met trop de temps à répondre.' : 'Pas de connexion avec le relais.');
   }
@@ -260,7 +260,7 @@ export async function fetchPhotoRecipe(files, text = '') {
   if (text.trim()) form.append('text', text.trim());
   let res;
   try {
-    res = await withTimeout(fetch(`${base}/photo`, { method: 'POST', body: form }), 120000);
+    res = await withTimeout(fetch(`${base}/photo`, { method: 'POST', body: form }), 170000);
   } catch (e) {
     throw new Error(e.message === 'timeout' ? 'L’IA met trop de temps à répondre.' : 'Pas de connexion avec le relais.');
   }
