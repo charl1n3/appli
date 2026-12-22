@@ -169,7 +169,7 @@ export function parseHtml(html, url) {
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
 /** Version minimale du relais (worker/relais-cloudflare.js) dont l'appli a besoin. */
-export const RELAY_VERSION = 4;
+export const RELAY_VERSION = 5;
 const OUTDATED = 'Ton relais Cloudflare n’est pas à jour : recolle le code de worker/relais-cloudflare.js sur Cloudflare (Edit code → Deploy).';
 // Message d'erreur renvoyé par le relais (un ancien relais ne connaît pas toutes les routes)
 const relayError = (data, res) => (/url= manquant|Route inconnue/.test(data.error || '') || (res.status === 404 && !data.error)

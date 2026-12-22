@@ -14,7 +14,7 @@
 //                               les autres sites ne peuvent pas utiliser ton relais.
 //  - GEMINI_MODEL    (Text, facultatif) : modèle Gemini à utiliser (par défaut gemini-flash-latest).
 
-const VERSION = 4; // l'appli vérifie ce numéro pour savoir si le relais est à jour
+const VERSION = 5; // l'appli vérifie ce numéro pour savoir si le relais est à jour
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 const API = 'https://generativelanguage.googleapis.com';
 const MAX_VIDEO = 60 * 1024 * 1024; // 60 Mo
@@ -186,7 +186,8 @@ const SCHEMA = {
 // Modèles Gemini disponibles pour la clé, du plus adapté au moins adapté (liste gardée quelques heures)
 let modelCache = null;
 async function geminiModels(env) {
-  const fixed = [env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(Boolean);
+  // « lite » d'abord : bien plus rapide et beaucoup moins souvent surchargé, et assez précis pour lire une recette
+  const fixed = [env.GEMINI_MODEL, 'gemini-flash-lite-latest', 'gemini-flash-latest'].filter(Boolean);
   if (!modelCache || Date.now() - modelCache.at > 6 * 3600e3) {
     try {
       const res = await fetch(`${API}/v1beta/models?pageSize=1000`, { headers: { 'x-goog-api-key': env.GEMINI_API_KEY } });
@@ -213,23 +214,37 @@ async function askGemini(parts, env) {
   let busy = 0;
   let quota = 0;
   let lastError = new HttpError(502, 'Aucun modèle Gemini disponible');
-  // Jusqu'à 6 essais, sans dépasser environ 1 min 30
+  // Jusqu'à 6 essais, 35 s au plus chacun, sans dépasser 1 min 50 en tout
   const tries = [...all.slice(0, 5), all[0]];
-  for (let k = 0; k < tries.length && Date.now() - started < 90000; k++) {
+  for (let k = 0; k < tries.length; k++) {
     const model = tries[k];
     if (k === tries.length - 1) {
       if (!busy) break;
-      await new Promise((r) => setTimeout(r, 4000)); // dernier essai après une courte pause
+      await new Promise((r) => setTimeout(r, 3000)); // dernier essai après une courte pause
     }
-    const res = await fetch(`${API}/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.2 },
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
+    const left = 110000 - (Date.now() - started);
+    if (left < 8000) break;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), Math.min(35000, left));
+    let res;
+    let data;
+    try {
+      res = await fetch(`${API}/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.2 },
+        }),
+        signal: abort.signal,
+      });
+      data = await res.json().catch(() => ({}));
+    } catch {
+      busy++; // trop lent : on passe au modèle suivant
+      continue;
+    } finally {
+      clearTimeout(timer);
+    }
     const msg = data.error?.message || '';
     if (/API key/i.test(msg)) throw new HttpError(500, 'La clé Gemini du relais n’est pas valide.');
     if (res.status === 404) { lastError = new HttpError(502, `Modèle Gemini ${model} introuvable`); continue; }

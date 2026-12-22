@@ -123,7 +123,7 @@ export function render(el, params, query) {
     const label = e.target.closest('label');
     label.classList.add('disabled');
     out.className = 'status';
-    out.innerHTML = `<span class="spinner"></span> 🤖 L’IA lit ${files.length > 1 ? `les ${files.length} photos` : 'la photo'}… (environ 15 secondes)`;
+    out.innerHTML = `<span class="spinner"></span> 🤖 L’IA lit ${files.length > 1 ? `les ${files.length} photos` : 'la photo'}… (15 secondes à 1 minute)`;
     try {
       const data = await fetchPhotoRecipe(files, $('#text', el).value);
       out.innerHTML = '';

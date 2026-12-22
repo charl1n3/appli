@@ -1,5 +1,5 @@
 // Service worker : garde l'appli en cache pour qu'elle marche sans connexion.
-const VERSION = 'v1.6.3';
+const VERSION = 'v1.6.4';
 const CACHE = `recettes-${VERSION}`;
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
